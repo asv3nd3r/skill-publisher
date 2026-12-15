@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.4.0 · 2026-12-15
+
+- Separate strict packaging from the evidence-based release gate. Bind external results to a commit, archive digest, version, repository, channels and clients.
+- Compare release inputs with HEAD. Add opt-in checks for Git identities and the active GitHub CLI account.
+- Tighten header, resource, changelog and test detection. Accept SemVer build metadata, qa tests and instructions-only scenario suites.
+- Report possible unused files and edits to personal installations as advice. Allow an explicit installation match requirement.
+- Include an evidence template and a guide for trusted checks. All distribution steps remain manual.
+
+## 0.3.0 · 2026-12-15
+
+- Validate multiline descriptions, metadata, field types and length limits with a dependency-free YAML subset.
+- Add a strict release profile, check for existing version tags and support explicit verification builds.
+- Compare isolated GitHub installs from the selected tag and default branch using Skills CLI 1.11.0.
+- Report Git inventory, apparently unused files, README placeholders, text sizes and approximate token counts.
+- Include a GitHub Actions workflow for single-skill projects. Keep publication and directory submissions manual.
+
+## 0.2.0 · 2026-12-15
+
+- Compare the source folder, local package, existing installation, release ZIP and local Git tag by file. Report missing, extra and changed paths.
+- Check a supplied archive offline or fetch a public GitHub release on request. Verify its digest when provided.
+- Test real Skills CLI placement in three temporary projects and GitHub CLI validation on staged metadata.
+- Write a separate versioned MANIFEST.json and verify it alongside the candidate ZIP. Detect version regressions and flag naming, licensing, documentation and CI gaps.
+
+## 0.1.0 · 2026-12-15
+
+- Audit a local single-skill repository and separate packaging blockers from review suggestions.
+- Compare an install ZIP with local filenames and bytes without extracting it.
+- Prepare a checked ZIP, SHA-256 checksum, Markdown and JSON reports, release notes and a directory listing draft.
+- Include an English review standard and README outline. All publication steps stay with the owner.

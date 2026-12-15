@@ -1,0 +1,50 @@
+# Evidence for a release decision
+
+Use this local policy for one completed skill. The portable format checks and the release requirements have different purposes. The gate can check recorded results. It cannot certify the job that produced them, prove a claim in free text or authorize publication.
+
+## Run from a clean commit
+
+Choose the supported clients before testing. The default covers Codex, Claude Code and Antigravity, with both the directory and ZIP installation channels. Repeat `--client codex`, `--client claude-code` or `--client antigravity` to narrow the scope. Use `--zip-only` only for ZIP distribution. Repeat these flags in both commands. An excluded client is outside the decision.
+
+```sh
+python3 -I scripts/publish.py prepare "REPO" --strict --repo owner/sample --version 1.2.0 --out "CANDIDATE"
+python3 -I scripts/publish.py audit "REPO" --gate --repo owner/sample --expect-version 1.2.0 --zip "CANDIDATE/sample.zip" --manifest "CANDIDATE/MANIFEST.json"
+```
+
+Substitute the actual archive name. The second command should return `UNKNOWN` (exit 3) until independently reviewed observations are available. A failed check takes precedence. A successful preparation only establishes that the selected package checks passed. Keep the candidate, private reports and evidence outside the repository.
+
+- Use a full checkout with tags. The release check compares local HEAD, the index, source files, tests and workflows. It checks fetch and push destinations when `origin` exists. A missing HEAD leaves the source unverified. Check remote tag availability independently.
+- For an existing release, add `--rebuild --tag v1.2.0` to preparation and `--tag v1.2.0` to the gate. Run from that exact commit. For a historical comparison use `--published-zip` and the corresponding tag. A matching archive from an earlier release cannot stand in for this candidate.
+- For a personal project, pass `--expect-login LOGIN` to compare both Git author and committer at HEAD and for the next commit. GitHub noreply addresses provide a metadata check. Other addresses leave the login unverified. In this mode the gate additionally needs `--check-account`, which contacts GitHub via `gh api user`. Use it only with permission. Recheck immediately before a remote action. Shared projects can omit personal policy.
+- Use `--verify-cli-version` to require a version observation for unconventional commands. Documented direct invocations of a bundled script with `--version` activate this check automatically.
+
+## Record real observations
+
+Give a trusted reviewer or an isolated job the exact commit, ZIP, manifest and generated `evidence-template.json`. Review the target code and commands before execution. Use clean projects, synthetic inputs, minimal permissions and no personal credentials. Never run commands copied from an evidence file. Do not accept a result file and matching digest both supplied by the project under review.
+
+Start from a copy of the template. Preserve `schema`, `repository`, `version`, `commit`, `zip_sha256`, `channels` and `clients`. Rebuild from the intended commit if a binding is missing. Each applicable check has a unique key. Leave unobserved checks `UNKNOWN`. Use `FAIL` for observed failures. A `PASS` needs a command or scenario in `case`, observable `expected` and `observed` results, a trace or log identifier in `source` and an ISO 8601 `timestamp` with timezone between commit and review. Keep private logs and sensitive data out of the release.
+
+| Check | What to verify |
+|---|---|
+| `tests` | Run the suite against the actual candidate. For instructions, evaluate real answers against scenarios. Include success and error cases. |
+| `ci` | Required for scripts or a configured workflow. Confirm required jobs ran for this commit. Supply the actual run ID in `run_id`. |
+| `review` | Check the diff, public files, license, privacy, intended actions, external access, instructions and distribution claims. |
+| `cli_version` | If required, run the installed CLI. Record only the candidate version without a leading v in both result fields. |
+| `CLIENT.placement` | Verify every selected channel in clean projects, including paths, file hashes and notices. Include the installer and version in `installer_version`. |
+| `CLIENT.discovery` | Confirm the client lists the installed skill as enabled. |
+| `CLIENT.activation` | Observe selection on an intended request. Check explicit invocation and a natural request where supported. |
+| `CLIENT.near_miss` | Try a similar out-of-scope request with competing skills available. Confirm the client leaves this skill unused. |
+| `CLIENT.success` | Perform the intended task from the extracted ZIP. Verify the actual result and side effects. |
+| `CLIENT.failure` | Exercise invalid input. Confirm the expected error or clarification, preserved inputs and absence of unintended output. |
+
+For `tests` and `ci` provide integer counts for required checks only. A pass requires `executed` above zero, `failed` zero and `skipped` zero. Use one consistent `client_version` for all stages of each client. Keep placement, discovery and activation distinct. If discovery is the only observable stage, leave task and activation outcomes unknown. Record the model, repetitions and relevant limits in the linked trace.
+
+## Verify a reviewed file
+
+Obtain the file digest through an independently trusted channel, for example a protected job output after checking provenance. The digest verifies the bytes selected by that reviewer. Anyone able to choose both the file and digest can supply false claims. Do not let the candidate choose the gate options, its own reviewers or the trusted digest.
+
+```sh
+python3 -I scripts/publish.py audit "REPO" --gate --repo owner/sample --expect-version 1.2.0 --zip "CANDIDATE/sample.zip" --manifest "CANDIDATE/MANIFEST.json" --evidence "REVIEW/results.json" --evidence-sha256 "TRUSTED_SHA256" --json
+```
+
+Read `gate.checks` for each result. `PASS` (0) covers only this source, archive and scope. `FAIL` (1) records a failed check, malformed evidence or contradiction. Invalid arguments and operational errors use 2. `UNKNOWN` (3) indicates missing confirmation. `N/A` is assigned by policy with a reason. Only 0 satisfies the gate. Publication and each directory submission still require separate owner approval.

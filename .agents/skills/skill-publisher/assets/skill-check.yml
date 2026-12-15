@@ -1,0 +1,39 @@
+# Copy this file into .github/workflows/ and the publisher's scripts/ and LICENSE
+# into .github/skill-publisher/. Keep your project's functional tests in their own job.
+name: Skill release check
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional new candidate version, for example 1.2.0
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check package conventions
+        run: python -I .github/skill-publisher/scripts/publish.py audit . --strict
+      - name: Build and verify an unpublished candidate
+        if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python -I .github/skill-publisher/scripts/publish.py prepare . --strict --version "$VERSION" --out "$RUNNER_TEMP/candidate"
+          ASSET=$(python -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["asset"])' "$RUNNER_TEMP/candidate/MANIFEST.json")
+          python -I .github/skill-publisher/scripts/publish.py audit . --strict --expect-version "$VERSION" --zip "$RUNNER_TEMP/candidate/$ASSET" --manifest "$RUNNER_TEMP/candidate/MANIFEST.json"
+          cd "$RUNNER_TEMP/candidate"
+          sha256sum --check SHA256SUMS

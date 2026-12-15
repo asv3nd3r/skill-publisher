@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Publisher"
+  short_description: "Audit and package an existing skill for GitHub"
+  default_prompt: "Use $skill-publisher to audit this repository and prepare a local release candidate."
