@@ -133,12 +133,14 @@ class SourceChecks(unittest.TestCase):
         self.assertEqual("FAIL", report["source"]["status"])
         self.assertIn("tests/fixture.txt", report["source"]["changed"])
 
-    @unittest.skipIf(os.name == "nt", "No POSIX execute bit")
     def test_executable_bit_and_line_endings_are_part_of_the_source(self):
         self.commit()
-        (self.repo / "SKILL.md").chmod(0o755)
+        expected = ["README.md"]
+        if os.name != "nt":
+            (self.repo / "SKILL.md").chmod(0o755)
+            expected.append("SKILL.md")
         self.write("README.md", b"example\r\n")
-        self.assertEqual(["README.md", "SKILL.md"], preflight(self.repo, SLUG)["source"]["changed"])
+        self.assertEqual(expected, preflight(self.repo, SLUG)["source"]["changed"])
 
     def test_origin_fetch_push_and_rewrites(self):
         self.commit()

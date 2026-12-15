@@ -294,13 +294,16 @@ if (args[0] === '--version') { console.log('test'); process.exit(0) }
 const client = args[args.indexOf('-a') + 1]
 if (!args.includes('--copy') || !args.includes('-y') || fs.readdirSync('.').length) process.exit(3)
 const base = client === 'claude-code' ? '.claude' : '.agents'
-const dest = path.join(base, 'skills/demo')
-fs.cpSync(path.join(args[1], '.agents/skills/demo'), dest, {recursive:true})
-if (client === 'antigravity') fs.writeFileSync(path.join(dest,'SKILL.md'), 'changed')
+const dest = path.resolve(base, 'skills', 'demo')
+const entry = path.join(dest, 'SKILL.md')
+fs.mkdirSync(dest, { recursive: true })
+fs.copyFileSync(path.join(args[1], '.agents', 'skills', 'demo', 'SKILL.md'), entry)
+if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
 """)
         report = self.invoke("audit", self.repo, "--skills-cli", fake, code=1)
         cli = report["checks"]["skills"]
-        self.assertEqual(cli["clients"]["Claude Code"]["status"], "match")
+        for client in ("Codex", "Claude Code"):
+            self.assertEqual(cli["clients"][client]["status"], "match", cli)
         self.assertEqual(cli["clients"]["Antigravity"]["changed"], ["SKILL.md"])
         self.assertEqual(cli["status"], "failed")
         self.assertFalse((self.repo / ".claude").exists())
