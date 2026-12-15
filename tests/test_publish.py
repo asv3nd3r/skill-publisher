@@ -518,9 +518,9 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
         self.assertFalse((cli.parent / "__pycache__").exists())
 
     def test_real_zip_outside_checkout(self):
-        report = self.invoke("prepare", ROOT, "--version", "0.4.0", "--out", self.out)
-        self.assertEqual(report["latest_changelog"], "0.4.0")
-        self.assertEqual(len(report["files"]), 14)
+        report = self.invoke("prepare", ROOT, "--version", "0.5.0", "--out", self.out)
+        self.assertEqual(report["latest_changelog"], "0.5.0")
+        self.assertEqual(len(report["files"]), 15)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])
         for parent in (".agents/skills", ".claude/skills"):

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 · 2026-12-16
+
+- Check one GitHub Actions run with a shared 20-second request budget. Require an explicit job matrix and match the commit and reviewed run ID.
+- Distinguish failed steps from pending jobs, missing runners and cancellations. Preserve independent review and local test requirements. No automatic retries.
+
 ## 0.4.0 · 2026-12-15
 
 - Separate strict packaging from the evidence-based release gate. Bind external results to a commit, archive digest, version, repository, channels and clients.

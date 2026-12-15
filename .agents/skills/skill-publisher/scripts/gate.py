@@ -1,4 +1,4 @@
-"""Evaluate release evidence without running the target, fetching URLs or trusting local assertions."""
+"""Evaluate release evidence without running target code. Live CI is opt-in."""
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -117,7 +117,7 @@ def _assess(name, row, fields, version, committed_at):
     return outcome("PASS", "Reviewed observation accepted.")
 
 
-def evaluate(repo, args, report):
+def evaluate(repo, args, report, inspect_run=None):
     """Strict packaging and observed behavior have separate decisions."""
     checks = dict(report["preflight"])
     issues = report["blockers"] or report["strict_issues"]
@@ -149,6 +149,13 @@ def evaluate(repo, args, report):
             checks[client] = outcome("FAIL", "Client versions differ between stages.")
     if "ci" not in checks:
         checks["ci"] = outcome("N/A", "Instructions only, no configured workflow. Scenario tests required.")
+    if getattr(args, "ci_run", None):
+        live = inspect_run(args.repo, args.ci_run, checks["source"].get("head"),
+                           args.require_job, rows.get("ci") if isinstance(rows.get("ci"), dict) else {})
+        report["ci_snapshot"] = live
+        checks["ci_live"] = outcome(live["status"], live["detail"])
+        if checks["ci"]["status"] == "N/A":
+            checks["ci"] = outcome("UNKNOWN", "A requested workflow requires independent CI evidence.")
     if "cli_version" not in checks:
         checks["cli_version"] = outcome("N/A", "No documented version command detected or requested.")
     for client in CLIENTS:
@@ -168,6 +175,13 @@ def lines(report):
         if not result["requested"] and ("." in name or item["status"] == "N/A"):
             continue
         rows.append(f"| {name} | {item['status']} | {item['detail']} |")
+    if "ci_snapshot" in report:
+        live = report["ci_snapshot"]
+        rows += ["", "## GitHub Actions", "", live["url"]]
+        for job in live["jobs"]:
+            rows.append("- " + repr(job["name"]) + " — " + job["reason"])
+        for name in live["missing"]:
+            rows.append("- " + repr(name) + " — missing")
     source = report["preflight"]["source"]
     if source.get("changed"):
         rows += ["", "Release inputs differing from HEAD", *[f"- `{path}`" for path in source["changed"]]]

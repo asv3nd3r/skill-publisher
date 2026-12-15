@@ -20,7 +20,7 @@ Or paste this into your agent.
 Install Skill Publisher from the supplied ZIP or local checkout.
 Copy the skill-publisher folder with its subfolders into my agent's
 skills directory. Preserve existing installations. From the installed
-folder, run python3 -I scripts/publish.py --version and verify 0.4.0.
+folder, run python3 -I scripts/publish.py --version and verify 0.5.0.
 ```
 
 > Audit this repository. Compare its latest public release with the local tag and my installed skill folder. Show missing, extra and changed files. Leave everything in place.
@@ -38,7 +38,7 @@ Copy [the skill folder](.agents/skills/skill-publisher) into one of these locati
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/skill-publisher` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/skill-publisher` in the CLI |
 
-The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.4.0 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
+The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.5.0 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
 
 </details>
 
@@ -48,13 +48,13 @@ From this repository root, choose a fresh output directory and run the following
 
 ```sh
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit .
-python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --version 0.4.0 --out "../publisher candidate"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --version 0.5.0 --out "../publisher candidate"
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
 ```
 
-The self-check packages **14 files** with a single MIT notice. It keeps tests, documentation for maintainers, CI and the manifest outside the installation. The [standalone test](tests/test_publish.py) reproduces the count and runs the extracted helper in two directory layouts.
+The self-check packages **15 files** with a single MIT notice. It keeps tests, documentation for maintainers, CI and the manifest outside the installation. The [standalone test](tests/test_publish.py) reproduces the count and runs the extracted helper in two directory layouts.
 
-In a checkout that already has a `v0.4.0` tag, add `--rebuild --tag v0.4.0` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
+In a checkout that already has a `v0.5.0` tag, add `--rebuild --tag v0.5.0` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
 
 ## Compare a real release
 
@@ -142,6 +142,8 @@ This first pass lists missing observations. The [release gate guide](.agents/ski
 | `UNKNOWN` · 3 | Required evidence is missing, skipped or incomplete. |
 | `N/A` | The check is outside policy. The report includes the reason. |
 
+For a bounded [GitHub Actions check](.agents/skills/skill-publisher/references/release-gate.md#ci-queues), add `--ci-run ID` and one `--require-job NAME` per required job to the gate. The check uses a 20-second total API budget and never polls or schedules jobs. Inspect `ci_snapshot` in JSON or the GitHub Actions section in Markdown. Missing capacity leaves readiness unknown. A failed test still blocks release.
+
 Only `audit --gate` makes the process exit code depend on release evidence. It implies `--strict`. Plain `audit` and `prepare` can exit 0 while the release remains unresolved. Examine `gate.checks` for source, identity, CI, review, tests, client discovery, activation, near misses and outcomes. The gate never executes the target or an evidence command.
 
 ## Add a GitHub Actions check
@@ -168,7 +170,7 @@ The workflow requests read-only repository access. It checks pushes and pull req
 python3 -I -B -m unittest discover -s tests -v
 ```
 
-Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.4.0` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
+Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.5.0` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
 
 The [offline workflow](.github/workflows/offline.yml) targets Python 3.14 on Linux, macOS and Windows and Python 3.9 on Linux. Git and Node.js integration tests skip when the tools are absent. For independent placement and metadata checks, run `python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --gh --check-install` with trusted CLIs on PATH. Hosted CI and end-to-end client tasks require separate verification.
 

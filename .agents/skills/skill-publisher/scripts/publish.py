@@ -27,6 +27,7 @@ try:
     from frontmatter import parse_frontmatter
     from inventory import NOTICES, RUNTIME, inspect_inventory, inventory_lines
     import gate
+    from ci_snapshot import inspect_run
     from preflight import preflight
     from resources import inspect_resources
     from remote import public_install, public_lines
@@ -34,7 +35,7 @@ finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}
@@ -1074,6 +1075,8 @@ def main():
         installer.add_argument("--npx", action="store_true", help=f"Allow npx to fetch Skills CLI {SKILLS_VERSION} in a temporary home for installation tests")
         installer.add_argument("--check-install", action="store_true", help="Run Skills CLI in fresh projects for the selected clients")
         installer.add_argument("--skills-cli", type=Path, help="Run installation tests with a trusted local CLI or .mjs")
+    check.add_argument("--ci-run", help="Read one GitHub Actions run for --gate with gh (20 seconds total)")
+    check.add_argument("--require-job", action="append", default=[], help="Exact required CI job name. Repeat for the matrix.")
     check.add_argument("--gate", action="store_true", help="Require strict packaging and observed release checks. Unknown exits 3")
     check.add_argument("--evidence", type=Path, help="External JSON observations for --gate")
     check.add_argument("--evidence-sha256", help="Evidence digest supplied independently by a trusted reviewer or job")
@@ -1086,6 +1089,15 @@ def main():
     parser.set_defaults(gate=False, rebuild=False, expect_version=None, evidence=None, evidence_sha256=None)
     args = parser.parse_args()
     args.strict = args.strict or args.gate
+    if getattr(args, "ci_run", None) is not None:
+        if (not args.gate or not args.repo or not re.fullmatch(r"[1-9][0-9]{0,19}", args.ci_run)
+                or not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", args.repo)
+                or args.repo.split("/")[1] in (".", "..")):
+            parser.error("--ci-run needs a numeric run ID, --gate and --repo owner/name.")
+        if not args.require_job or len(set(args.require_job)) != len(args.require_job) or any(not k.strip() for k in args.require_job):
+            parser.error("Specify the expected matrix with --require-job for each required job.")
+    elif getattr(args, "require_job", None):
+        parser.error("--require-job requires --ci-run.")
     if args.require_installed_match and not args.installed:
         parser.error("--require-installed-match needs --installed.")
     if args.check_account and not args.expect_login:
@@ -1157,7 +1169,7 @@ def main():
                 report["blockers"].append(f"Cannot verify candidate ZIP or manifest ({exc}).")
     report["preflight"] = preflight(repo, args.repo, args.expect_login, args.check_account)
     release_policy(args, repo, report)
-    gate.evaluate(repo, args, report)
+    gate.evaluate(repo, args, report, inspect_run)
     if version and not report["blockers"]:
         save(out, report, raw, report["repository"])
     print(json.dumps(report, indent=2) if args.json else markdown(report), end="\n")

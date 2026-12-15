@@ -50,6 +50,18 @@ class Package(unittest.TestCase):
         if code != 2:
             return json.loads(result.stdout)
 
+    def test_snapshot_arguments_require_scope(self):
+        for flags in (["--ci-run", "1"], ["--require-job", "Linux"],
+                      ["--ci-run", "-1", "--require-job", "Linux"],
+                      ["--ci-run", "1", "--require-job", "Linux", "--require-job", "Linux"]):
+            self.invoke(*self.gate, *flags, code=2)
+
+    def test_no_head_no_remote_decision(self):
+        self.invoke(*self.pack)
+        result = self.invoke(*self.gate, "--ci-run", "11", "--require-job", "Linux", code=3)
+        self.assertEqual(result["gate"]["checks"]["ci_live"]["status"], "UNKNOWN")
+        self.assertEqual(result["ci_snapshot"]["jobs"], [])
+
     def test_instruction_only_export_and_targeted_drafts(self):
         result = self.invoke(*self.pack, "--zip-only")
         self.assertEqual(result["scenario_files"], ["evals/evals.json"])

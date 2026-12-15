@@ -18,6 +18,22 @@ Substitute the actual archive name. The second command should return `UNKNOWN` (
 - For a personal project, pass `--expect-login LOGIN` to compare both Git author and committer at HEAD and for the next commit. GitHub noreply addresses provide a metadata check. Other addresses leave the login unverified. In this mode the gate additionally needs `--check-account`, which contacts GitHub via `gh api user`. Use it only with permission. Recheck immediately before a remote action. Shared projects can omit personal policy.
 - Use `--verify-cli-version` to require a version observation for unconventional commands. Documented direct invocations of a bundled script with `--version` activate this check automatically.
 
+## CI queues
+
+For a release with GitHub Actions, agree on the required job names before checking results. Use the exact expanded names from the intended workflow matrix. With permission to contact GitHub, add the following arguments to the complete `audit --gate` command, including the candidate, trusted evidence and digest.
+
+```sh
+--ci-run 123456789 --require-job "test (ubuntu-latest)" --require-job "test (windows-latest)" --require-job "test (macos-26)"
+```
+
+The optional check uses `gh api` for one read-only snapshot on github.com. Its requests share 20 seconds. Other explicit audit operations have separate budgets. Without this option the original offline gate remains available. For each workflow, check the commit, run ID and required jobs. Verify the actual assertions, test counts and required steps in the logs before accepting evidence. GitHub can skip conditional steps in successful jobs. A green workflow alone never grants release approval.
+
+- A failed job, failed step or timeout returns `FAIL` even when another job is waiting. Investigate it first.
+- A missing, queued, skipped or cancelled job leaves the decision `UNKNOWN`. A cancelled job with no runner and no steps is only classified as `runner_unavailable` when GitHub confirms allocation failure. Show the workflow conclusion separately. Missing access, ambiguous names and more than 100 jobs also leave the snapshot unconfirmed.
+- Return immediately with the run link, pending jobs and verified results. Preserve the commit, ZIP, manifest, client results and logs outside the checkout. Continue independent tests while the workflow runs. Do not change the matrix, drop a platform or count local checks as hosted checks.
+- No automatic retries. If the owner requests monitoring, agree on a finite budget and stop when it expires. A retry requires authorization and should target only the unavailable job. Recheck the same commit, latest attempt and all required jobs. Refresh independently reviewed CI evidence and its digest before rerunning the gate. A changed commit needs new evidence.
+- Keep the release in draft until PASS. An explicit owner exception for this version permits a separate publication decision. Disclose missing checks and retain the actual gate status. Never carry an exception into another release.
+
 ## Record real observations
 
 Give a trusted reviewer or an isolated job the exact commit, ZIP, manifest and generated `evidence-template.json`. Review the target code and commands before execution. Use clean projects, synthetic inputs, minimal permissions and no personal credentials. Never run commands copied from an evidence file. Do not accept a result file and matching digest both supplied by the project under review.
