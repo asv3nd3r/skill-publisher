@@ -42,6 +42,76 @@ class PublishTests(unittest.TestCase):
         return self.invoke("prepare", self.repo, "--out", out or self.out, "--version", "v1.0.0",
                            "--repo", "demo/skill", code=code)
 
+    def test_nested_eval_resource_roundtrip(self):
+        (self.skill / "evals").mkdir()
+        (self.skill / "evals/cases.json").write_text('[{"query":"test","should_trigger":true}]')
+        (self.skill / "scripts").mkdir()
+        (self.skill / "scripts/check.py").write_text(
+            "from pathlib import Path\nimport json\np = Path('.') / 'evals' / 'cases.json'\n"
+            "print(json.dumps({'cases': len(json.loads(p.read_text()))}))\n")
+        report = self.prepare()
+        self.assertEqual(report["resource_checks"]["dependencies"]["scripts/check.py"], ["evals/cases.json"])
+        self.assertEqual(report["package_status"], "PASS")
+        self.assertIn("evals/cases.json", report["files"])
+        self.assertTrue(report["policy_issues"])
+        args = ("probe", self.repo, "--zip", self.out / "demo.zip", "--script", "scripts/check.py",
+                "--sha256", report["verified_zip"]["sha256"])
+        self.assertEqual(self.invoke(*args, "--expect", '{"cases":1}')["status"], "PASS")
+        self.invoke(*args, "--expect", '{"cases":2}', code=1)
+        args += ("--expect", '{"cases":1}')
+        self.invoke(*args, "--script", "../other.py", code=1)
+        self.invoke(*args, "--sha256", "0"*64, code=1)
+        self.entry.write_text(self.entry.read_text()+"Modified")
+        self.invoke(*args, code=1)
+
+    def test_eval_safety(self):
+        folder = self.skill / "evals"
+        folder.mkdir()
+        for filename, data in [("cases.py", "print(1)"), ("cases.json","{"), ("cases.json","[]"), ("cases.json",'[{"arbitrary":1}]'),
+                               ("cases.json",'{"secret":"ghp_'+"a"*36+'"}')]:
+            path = folder / filename
+            path.write_text(data)
+            self.prepare(code=1)
+            path.unlink()
+
+    def test_policy_failure_does_not_imply_bad_package(self):
+        report = self.invoke("audit", self.repo, "--gate", code=1)
+        self.assertEqual(report["gate"]["checks"]["package"]["status"], "PASS")
+        self.assertEqual(report["gate"]["checks"]["policy"]["status"], "FAIL")
+        self.assertEqual(report["gate"]["status"], "FAIL")
+
+    def test_script_missing_resource(self):
+        (self.skill / "scripts").mkdir()
+        (self.skill / "scripts/check.py").write_text("p = (Path(root) / 'assets' / 'missing.json').read_text()")
+        report = self.prepare(code=1)
+        self.assertIn("assets/missing.json", str(report["blockers"]))
+        self.assertEqual(report["package_status"], "FAIL")
+
+    def test_generated_path_not_a_required_input(self):
+        (self.skill / "scripts").mkdir()
+        (self.skill / "scripts/generate.py").write_text(
+            "Path('assets/generated.json').write_text('done')\n"
+            "open('assets/another.json', 'w')\n")
+        self.assertFalse(self.prepare()["resource_checks"]["dependencies"])
+
+    def test_root_evals_not_distributed(self):
+        self.entry.rename(self.repo / "SKILL.md")
+        (self.repo / "evals").mkdir()
+        (self.repo / "evals/scenarios.json").write_text('[{"input":"x","output":"y"}]')
+        self.assertNotIn("evals/scenarios.json", self.prepare()["files"])
+
+    def test_report_privacy_and_readme(self):
+        (self.repo / "README.md").write_text(
+            "Requires Python 3.10+\n\n```text\nUse this skill to review my project.\n```\n")
+        (self.skill / "scripts").mkdir()
+        (self.skill / "scripts/report.py").write_text(
+            "from difflib import unified_diff\nprint(list(unified_diff(first, second)))")
+        report = self.invoke("audit", self.repo)
+        self.assertTrue(report["readme_signals"]["requirements"])
+        self.assertTrue(report["readme_signals"]["example prompt"])
+        self.assertTrue(report["resource_checks"]["privacy_review"])
+        self.assertEqual(report["package_status"], "PASS")
+
     def test_instructions_only_and_advisory_gaps(self):
         observed = self.invoke("audit", self.repo)
         self.assertEqual(observed["skill_tree_files"], 1)
@@ -518,9 +588,9 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
         self.assertFalse((cli.parent / "__pycache__").exists())
 
     def test_real_zip_outside_checkout(self):
-        report = self.invoke("prepare", ROOT, "--version", "0.5.0", "--out", self.out)
-        self.assertEqual(report["latest_changelog"], "0.5.0")
-        self.assertEqual(len(report["files"]), 15)
+        report = self.invoke("prepare", ROOT, "--version", "0.6.0", "--out", self.out)
+        self.assertEqual(report["latest_changelog"], "0.6.0")
+        self.assertEqual(len(report["files"]), 16)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])
         for parent in (".agents/skills", ".claude/skills"):

@@ -83,7 +83,7 @@ def _in_package(name, prefix):
         return False
     relative = name[len(prefix):]
     return relative == "SKILL.md" or NOTICES.fullmatch(relative) or (
-        "/" in relative and relative.partition("/")[0] in RUNTIME)
+        "/" in relative and (relative.partition("/")[0] in RUNTIME or (prefix and relative.startswith("evals/"))))
 
 
 def _git(repo, base, payload):

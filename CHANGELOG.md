@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 · 2026-12-17
+
+- Preserve bundled JSON evaluation suites and inspect literal Python resource paths.
+- Separate package errors from publisher policy and flag possible diagnostic previews.
+- Recognize fenced example prompts and runtime requirements. Add an explicit trusted ZIP probe.
+
 ## 0.5.0 · 2026-12-16
 
 - Check one GitHub Actions run with a shared 20-second request budget. Require an explicit job matrix and match the commit and reviewed run ID.

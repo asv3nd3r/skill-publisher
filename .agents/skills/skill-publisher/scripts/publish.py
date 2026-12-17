@@ -1,4 +1,4 @@
-"""Inspect one skill and build local candidates without executing repository code."""
+"""Inspect and package one skill. Only probe executes a trusted packaged script."""
 import argparse
 import ast
 import os
@@ -30,12 +30,13 @@ try:
     from ci_snapshot import inspect_run
     from preflight import preflight
     from resources import inspect_resources
+    from package_checks import inspect_scripts, probe, valid_suite
     from remote import public_install, public_lines
 finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}
@@ -119,8 +120,8 @@ def read_docs(files, errors, advice, repo):
     workflows = [f for f, n in files.items() if n is not None and re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", f)]
     checks = {
         "install": r"npx skills add |(?:copy|extract|unzip|install) .{0,100}skills?/",
-        "requirements": r"requirements|prerequisites|dependencies|no runtime",
-        "example prompt": r"^> \S", "measurement": r"\d+(?:\.\d+)?\s*(?:%|bytes?|[km]i?b\b|tokens?|files?\b)",
+        "requirements": r"requirements|prerequisites|dependencies|no runtime|\brequires?\b|\b(?:python|node(?:\.js)?)\s*\d+\.\d+\+",
+        "example prompt": r"^> \S|^ *```(?:text|prompt|plaintext)?[ \t]*\r?\n[ \t]*(?:use|please|audit|check|find|help|review|\$[\w-]+)\b", "measurement": r"\d+(?:\.\d+)?\s*(?:%|bytes?|[km]i?b\b|tokens?|files?\b)",
         "limits": r"limitations?|limits?|trade-offs?|never |does not |cannot ",
         "test command": r"(?:python3?|node|npm|cargo|go|pytest|bash) .*test",
         "ZIP mention": r"\bzip\b", "manual paths": r"<details>",
@@ -187,7 +188,9 @@ def collect(repo, files, base, errors, advice):
             if base != PurePosixPath(".") or rel.parts[0] in RUNTIME:
                 errors.append(f"Remove dependency or cache directory {path} from the install.")
             continue
-        if not (notice or name == "SKILL.md" or NOTICES.fullmatch(name) or
+        suite = (base != PurePosixPath(".") and len(rel.parts) == 2
+                 and rel.parts[0] == "evals" and rel.suffix == ".json")
+        if not (suite or notice or name == "SKILL.md" or NOTICES.fullmatch(name) or
                 (len(rel.parts) >= 2 and rel.parts[0] in RUNTIME)):
             errors.append(f"Unclassified install file {path}. Review and move outside the skill or into a runtime folder.")
             continue
@@ -202,6 +205,9 @@ def collect(repo, files, base, errors, advice):
             break
         data = (repo / path).read_bytes()
         screen(data, path, errors, advice)
+        if suite and (len(data) > 2**20 or not valid_suite(data)):
+            errors.append(f"Expected a nonempty JSON evaluation suite up to 1 MiB at {path}.")
+            continue
         for prefix in [rel, *rel.parents]:
             key = unicodedata.normalize("NFC", str(prefix)).casefold()
             if seen.setdefault(key, prefix) != prefix:
@@ -324,6 +330,9 @@ def audit(repo, version=None, asset=None, slug=None):
             and not PurePosixPath(f).name.lower().startswith("notice") for f in files):
         advice.append("A folder-only install misses the repository license. Check notices for that channel.")
     inspect_resources(payload, files, base, errors, advice)
+    report["resource_checks"] = inspect_scripts(payload, errors, advice)
+    if report["resource_checks"]["eval_files"]:
+        advice.append("Review bundled evaluation data for sensitive examples and installation cost.")
     report.update(inspect_skill(payload, body, readme, name, errors, advice))
     report["has_scripts"] = any(k.startswith("scripts/") for k in payload)
     report["version_command"] = any(
@@ -891,6 +900,9 @@ def release_policy(args, repo, report):
             issues.append("Version already tagged. Bump it or verify an identical build with --rebuild and its tag.")
     report["strict_issues"] = list(dict.fromkeys(issues))
     report["strict"] = args.strict
+    report["package_errors"] = list(report["blockers"])
+    report["package_status"] = "FAIL" if report["package_errors"] else "PASS"
+    report["policy_issues"] = list(report["strict_issues"])
     if args.strict:
         report["blockers"].extend(issue for issue in report["strict_issues"] if issue not in report["blockers"])
     report["recommendations"] = [item for item in dict.fromkeys(report["recommendations"])
@@ -954,10 +966,17 @@ def markdown(r):
     mode = "strict" if r["strict"] else "standard"
     verdict = "blocked" if r["blockers"] else "passed"
     lines = ["# Local skill audit", "", f"Skill Publisher {r['publisher_version']} · {mode} package · **{verdict}**",
-             "", "## Blockers", *bullets(r["blockers"])]
+             ""]
+    lines += ["", "## Package checks · " + r["package_status"], *bullets(r["package_errors"]),
+              "", "## Publisher policy", *bullets(r["policy_issues"])]
+    resources = r.get("resource_checks", {})
+    if resources.get("dependencies") or resources.get("privacy_review"):
+        lines += ["", "## Script resources and privacy review"]
+    for path, targets in resources.get("dependencies", {}).items():
+        lines.append(f"- Script {path} reads or names " + ", ".join(targets))
+    for signal in resources.get("privacy_review", []):
+        lines.append(f"- Review output from {signal['file']} at line {signal['line']}. Possible preview or diff.")
     lines.extend(gate.lines(r))
-    if not r["strict"]:
-        lines += ["", "## Additional issues under `--strict`", *bullets(r["strict_issues"])]
     lines += ["", "## Recommendations", *bullets(r["recommendations"]), "", "## Observed files",
              *bullets(r["entries"] + r["test_files"] + r["scenario_files"] + [w for w in r["workflows"] if w not in r["workflow_signals"]])]
     for path, hints in r["workflow_signals"].items():
@@ -1052,6 +1071,14 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("audit", help="Read a local repository and optionally compare an install ZIP")
     prepare = commands.add_parser("prepare", help="Write a new local release directory")
+    run = commands.add_parser("probe", help="Execute one explicitly trusted packaged Python script")
+    run.add_argument("repository", type=Path)
+    run.add_argument("--zip", type=Path, required=True)
+    run.add_argument("--sha256", required=True)
+    run.add_argument("--script", required=True)
+    run.add_argument("--arg", action="append", default=[])
+    run.add_argument("--expect", required=True)
+    run.add_argument("--json", action="store_true")
     for cmd in (check, prepare):
         cmd.add_argument("repository", type=Path)
         cmd.add_argument("--json", action="store_true", help="Print JSON instead of Markdown")
@@ -1088,6 +1115,23 @@ def main():
     prepare.add_argument("--out", type=Path, required=True, help="New directory outside the repository")
     parser.set_defaults(gate=False, rebuild=False, expect_version=None, evidence=None, evidence_sha256=None)
     args = parser.parse_args()
+    if args.command == "probe":
+        result = {"status": "FAIL"}
+        try:
+            repo = args.repository.resolve(strict=True)
+            report, payload = audit(repo)
+            raw = read_zip(args.zip)
+            if report["blockers"] or digest(raw) != args.sha256:
+                raise ValueError()
+            observed = archive_files(raw, report["name"])
+            if observed != payload:
+                raise ValueError()
+            probe(observed, args.script, args.arg, json.loads(args.expect))
+            result.update(status="PASS", sha256=args.sha256)
+        except ZIP_ERRORS + (subprocess.SubprocessError, RecursionError):
+            result.update(detail="Verify package, digest, script, timeout and expected JSON fields.")
+        print(json.dumps(result) if args.json else result["status"])
+        return int(result["status"] != "PASS")
     args.strict = args.strict or args.gate
     if getattr(args, "ci_run", None) is not None:
         if (not args.gate or not args.repo or not re.fullmatch(r"[1-9][0-9]{0,19}", args.ci_run)

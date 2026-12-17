@@ -28,11 +28,11 @@ jobs:
         shell: bash
         run: |
           args=()
-          if git show-ref --verify --quiet refs/tags/v0.5.0; then
-            args+=(--rebuild --tag v0.5.0)
+          if git show-ref --verify --quiet refs/tags/v0.6.0; then
+            args+=(--rebuild --tag v0.6.0)
           fi
-          python -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --version 0.5.0 --out "../publisher candidate" "${args[@]}"
+          python -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --version 0.6.0 --out "../publisher candidate" "${args[@]}"
       - name: Verify the ZIP and manifest
-        run: python -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --expect-version 0.5.0 --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
+        run: python -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --expect-version 0.6.0 --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
       - name: Run the exact packaged publisher in isolation
-        run: python -IB tests/smoke_package.py "../publisher candidate" 0.5.0
+        run: python -IB tests/smoke_package.py "../publisher candidate" 0.6.0

@@ -120,9 +120,10 @@ def _assess(name, row, fields, version, committed_at):
 def evaluate(repo, args, report, inspect_run=None):
     """Strict packaging and observed behavior have separate decisions."""
     checks = dict(report["preflight"])
-    issues = report["blockers"] or report["strict_issues"]
-    checks["package"] = (outcome("FAIL", "Resolve the strict package issues.") if issues
-                         else outcome("PASS", "Static profile passed."))
+    checks["package"] = (outcome("FAIL", "Resolve package or comparison errors.") if report["package_errors"]
+                         else outcome("PASS", "Package checks passed."))
+    checks["policy"] = (outcome("FAIL", "Resolve strict publisher requirements.") if report["policy_issues"]
+                        else outcome("PASS", "Publisher policy passed."))
     scoped = args.gate and args.repo and args.expect_version and report.get("manifest_verified")
     checks["candidate"] = (outcome("PASS", "ZIP and manifest verified against explicit inputs.") if scoped
                            else outcome("UNKNOWN", "Use audit --gate with --repo, --expect-version, --zip and --manifest."))

@@ -42,3 +42,15 @@ For direct GitHub CLI review of the usual nested layout, run `gh skill publish -
 Use `--strict` to check package conventions. Require a README, versioned changelog and test sources or instruction scenarios. For a decision follow [the release gate](release-gate.md). Require actual CI results for scripted skills or configured workflows. Check the actual assertions, workflow triggers and runner coverage by hand. For a new version, check tags in a complete checkout. Use `--rebuild` only to verify the same version and matching tag contents. Default branch differences can reflect unpublished work.
 
 Review the generated notes for missing changes, relative links, limitations, upgrade steps and tests. Confirm the repository slug, topics, directory requirements and links. Keep audit reports out of public assets. Distribute the verified ZIP and checksum only after owner approval. After a separately requested publication, download the actual asset, compare its checksum, verify it against the tag and repeat the example. Treat each listing submission as a separate action.
+
+## Trusted ZIP probe
+
+Only after reviewing the script and its dependencies, run a small deterministic check on synthetic data. Obtain the SHA-256 independently from the reviewed build. The command checks the digest and exact checkout inventory before writing verified members into a temporary folder. It executes the specified Python script with the installed skill as its working directory, a reduced environment and a 20-second timeout. This grants local code execution. It provides no filesystem or network sandbox. Do not use it for untrusted code.
+
+```sh
+python3 -IB scripts/publish.py probe "REPO" --zip "CANDIDATE/demo.zip" --sha256 "REVIEWED_SHA256" --script "REVIEWED_SCRIPT" --arg . --expect '{"status":"ok","cases":40}' --json
+```
+
+Replace REVIEWED_SCRIPT with the skill-relative path under the scripts directory. Repeat `--arg` for each argument. Use `--arg=--json` for an option. Require exit zero and a nonempty set of expected top-level JSON fields. The command suppresses child output and rejects responses over 1 MiB. Confirm the actual assertions separately. A validation helper can count examples without testing agent selection.
+
+Review `resource_checks` for literal Python paths, skipped scripts and possible output previews. Check templated paths and indirect reads manually. Exercise synthetic private markers and review where they appear before sharing results. Avoid including raw values in review notes.
