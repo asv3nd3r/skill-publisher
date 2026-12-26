@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 · Unreleased
+## 0.7.0 · 2026-12-26
 
 - Include English and Russian README templates with language switches, a first request, task examples and follow-up conversations.
 - Check both guides offline. Use `--require-bilingual` for new skills and projects that adopt the standard. Keep structural advice optional for earlier projects.
