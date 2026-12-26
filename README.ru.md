@@ -14,6 +14,8 @@
 npx skills add asv3nd3r/skill-publisher --copy
 ```
 
+[Скачать ZIP](https://github.com/asv3nd3r/skill-publisher/releases/latest/download/skill-publisher.zip) · [Релиз и SHA256SUMS](https://github.com/asv3nd3r/skill-publisher/releases/latest)
+
 Для установки из локального репозитория замените `asv3nd3r/skill-publisher` на полный путь к нему. Если у вас есть проверенный архив `skill-publisher.zip`, распакуйте его в `.agents/skills/` для Codex или Antigravity либо в `.claude/skills/` для Claude Code. Сохраните папку `skill-publisher` целиком. Чтобы в проверяемом репозитории остался только один скилл, установите Publisher на уровне пользователя или в отдельном проекте.
 
 **Требования** · Python 3.9+ и его стандартная библиотека. Локальную проверку и сборку можно выполнять без интернета. Для дополнительных проверок понадобятся Git, GitHub CLI или Skills CLI. Флаг `--npx` требует Node.js 22.20+ и npm. Для оценки готовности релиза нужны история Git и независимые результаты тестов.
@@ -24,7 +26,7 @@ npx skills add asv3nd3r/skill-publisher --copy
 Установи Skill Publisher из приложенного ZIP или локального репозитория.
 Скопируй папку skill-publisher со всеми вложенными файлами в каталог
 скиллов моего агента. Сохрани существующие установки. Из установленной
-папки запусти python3 -I scripts/publish.py --version и проверь, что версия 0.7.1.
+папки запусти python3 -I scripts/publish.py --version и проверь, что версия 0.7.2.
 ```
 
 <details>
@@ -38,13 +40,19 @@ npx skills add asv3nd3r/skill-publisher --copy
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/skill-publisher` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/skill-publisher` в CLI |
 
-Путь должен заканчиваться на `skill-publisher/SKILL.md`. В Windows символ `~` обозначает папку профиля пользователя. В версии 0.7.1 имя папки сохранилось. Перед обновлением сохраните свои правки и перенесите старую папку за пределы каталога скиллов. Скопируйте новую папку целиком. При необходимости начните новый сеанс.
+Путь должен заканчиваться на `skill-publisher/SKILL.md`. В Windows символ `~` обозначает папку профиля пользователя. В версии 0.7.2 имя папки сохранилось. Перед обновлением сохраните свои правки и перенесите старую папку за пределы каталога скиллов. Скопируйте новую папку целиком. При необходимости начните новый сеанс.
 
 </details>
 
 ## Первый запрос
 
-Откройте локальную копию этого репозитория в агенте и отправьте запрос.
+Для этого примера нужны исходники Publisher с двумя README и тестами. Установочный ZIP и Skills CLI содержат только сам скилл. Если у вас ещё нет копии исходников, выполните команду в отдельной папке с доступом к сети и установленным Git.
+
+```sh
+git clone --branch v0.7.2 https://github.com/asv3nd3r/skill-publisher.git
+```
+
+Откройте папку `skill-publisher` в агенте. Саму проверку можно выполнить без сети.
 
 ```text
 Проверь Skill Publisher в этой папке без доступа к сети. Сколько файлов
@@ -52,7 +60,7 @@ npx skills add asv3nd3r/skill-publisher --copy
 за пределами архива. Ничего не меняй.
 ```
 
-В версии 0.7.1 в архив попадает **18 файлов**, включая два шаблона README. Готовые README из корня проекта и тесты остаются в репозитории. [Как повторить проверку](#локальная-проверка).
+В версии 0.7.2 в архив попадает **18 файлов**, включая два шаблона README. Готовые README из корня проекта и тесты остаются в репозитории. [Как повторить проверку](#локальная-проверка).
 
 ## О чём спросить
 
@@ -105,13 +113,13 @@ npx skills add asv3nd3r/skill-publisher --copy
 
 ```sh
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --require-bilingual
-python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.7.1 --out "../publisher candidate"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.7.2 --out "../publisher candidate"
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
 ```
 
 Получится архив из **18 файлов** с одной копией лицензии MIT. Тесты, документация для разработчиков, CI и манифест останутся за его пределами. [Отдельный тест](tests/test_publish.py) проверяет число файлов и запускает распакованную программу при двух вариантах расположения скилла.
 
-Если в репозитории уже есть тег `v0.7.1`, добавьте к `prepare` параметры `--rebuild --tag v0.7.1` для повторной сборки тех же файлов. Пока работаете над изменениями, достаточно `audit`.
+Если в репозитории уже есть тег `v0.7.2`, добавьте к `prepare` параметры `--rebuild --tag v0.7.2` для повторной сборки тех же файлов. Пока работаете над изменениями, достаточно `audit`.
 
 ## Сравнение с релизом
 
@@ -177,7 +185,7 @@ Publisher ищет тесты и сценарии в `tests/`, `test/`, `qa/` и
 
 У скилла во вложенной папке в пакет могут войти JSON-файлы непосредственно из `evals/` размером до 1 МиБ каждый. Формат — непустой список записей или объект с таким списком в поле `evals`. В каждой записи нужны текстовый запрос в `prompt`, `input` или `query` и ожидаемый результат в `output` или `expected_output` либо логическое значение `should_trigger`. Проверьте примеры на наличие личных данных. Если скилл лежит в корне репозитория, папка `evals/` остаётся за пределами ZIP.
 
-Статическая проверка ищет явно заданные пути к ресурсам в Python и предупреждает, если при показе фрагментов данных или различий между файлами возможна утечка. Динамические пути и вывод просмотрите вручную.
+Статическая проверка ищет явно заданные пути к ресурсам в Python и предупреждает, если при показе фрагментов данных или различий между файлами возможна утечка. Для JavaScript проверяются вызовы в аргументах функций вывода и простые присваивания. Это эвристика. Динамические пути, шаблонные строки и передачу данных через другие функции проверьте вручную.
 
 ### Как запустить доверенный скрипт из ZIP
 
@@ -255,7 +263,7 @@ python3 -I scripts/publish.py audit "/source/project" --gate --require-bilingual
 python3 -I -B -m unittest discover -s tests -v
 ```
 
-Для проверки доверенного архива из примера запустите `python3 -IB tests/smoke_package.py "../publisher candidate" 0.7.1`. Перед запуском установленной программы тест сверяет контрольную сумму, список файлов и их содержимое с исходниками.
+Для проверки доверенного архива из примера запустите `python3 -IB tests/smoke_package.py "../publisher candidate" 0.7.2`. Перед запуском установленной программы тест сверяет контрольную сумму, список файлов и их содержимое с исходниками.
 
 [Сценарий CI](.github/workflows/offline.yml) предусматривает Python 3.14 на Linux, macOS и Windows и Python 3.9 на Linux. Интеграционные тесты Git и Node.js пропускаются, если утилиты недоступны. Для отдельной проверки установки и метаданных запустите `python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --gh --check-install` с доверенными утилитами в PATH. Результаты GitHub Actions и выполнение задач в клиентах проверяются отдельно.
 

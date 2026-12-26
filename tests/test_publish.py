@@ -114,6 +114,38 @@ class PublishTests(unittest.TestCase):
         self.assertTrue(report["resource_checks"]["privacy_review"])
         self.assertEqual(report["package_status"], "PASS")
 
+    def test_js_preview_validation_is_not_diagnostic_output(self):
+        scripts = self.skill / "scripts"
+        scripts.mkdir()
+        (scripts / "reader.cjs").write_text(
+            "function checkedPreview(html) { if (!html) throw Error('missing'); return html; }\n"
+            "async function fetchPage() { return checkedPreview(await get()); }\n"
+            "if (fragment) checkedPreview(html);\n"
+            "const count = 1\ncheckedPreview(html)\n"
+            "console.log(JSON.stringify({count}));\n"
+            "console.log('checkedPreview(html)'); console.log(`preview(x)`); /* console.log(preview(x)) */")
+        self.assertEqual(self.invoke("audit", self.repo)["resource_checks"]["privacy_review"], [])
+
+    def test_js_preview_output_still_warns_without_copying_text(self):
+        scripts = self.skill / "scripts"
+        scripts.mkdir()
+        cases = {
+            "direct.js": ("function checkedPreview(x) { return x; }\n"
+                          "console.log(checkedPreview('PRIVATE_MARKER'));", 2),
+            "nested.cjs": ("console.error(\n  JSON.stringify(\n    makeSnippet(value)));", 3),
+            "indirect.mjs": ("const short = renderPreview(value);\nconsole.log(short);", 1),
+            "multiline.js": ("const $short =\n  await getPreview\n    (value);\nconsole.warn($short);", 2),
+            "template.js": ("console.log(`result: ${preview(x)}`);", 1),
+            "diff.js": ("process.stderr.write(context_diff(a, b));", 1),
+        }
+        for name, (source, _) in cases.items():
+            (scripts / name).write_text(source)
+        report = self.invoke("audit", self.repo)
+        warnings = report["resource_checks"]["privacy_review"]
+        self.assertEqual({w["file"]: w["line"] for w in warnings},
+                         {"scripts/" + k: v[1] for k, v in cases.items()})
+        self.assertNotIn("PRIVATE_MARKER", json.dumps(report))
+
     def test_instructions_only_and_advisory_gaps(self):
         observed = self.invoke("audit", self.repo)
         self.assertEqual(observed["skill_tree_files"], 1)
@@ -679,8 +711,8 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
             self.assertNotIn(key.decode(), str(report))
 
     def test_real_zip_outside_checkout(self):
-        report = self.invoke("prepare", ROOT, "--version", "0.7.1", "--out", self.out)
-        self.assertEqual(report["latest_changelog"], "0.7.1")
+        report = self.invoke("prepare", ROOT, "--version", "0.7.2", "--out", self.out)
+        self.assertEqual(report["latest_changelog"], "0.7.2")
         self.assertEqual(len(report["files"]), 18)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])

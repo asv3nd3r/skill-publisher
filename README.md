@@ -14,6 +14,8 @@ Run Skills CLI from an empty project. Add `--global` for a personal install.
 npx skills add asv3nd3r/skill-publisher --copy
 ```
 
+[Download ZIP](https://github.com/asv3nd3r/skill-publisher/releases/latest/download/skill-publisher.zip) · [Release and SHA256SUMS](https://github.com/asv3nd3r/skill-publisher/releases/latest)
+
 To install the version in a local checkout, replace `asv3nd3r/skill-publisher` with its absolute path. To install a verified package, extract `skill-publisher.zip` into `.agents/skills/` for Codex or Antigravity, or `.claude/skills/` for Claude Code. Keep the enclosing `skill-publisher` folder. When reviewing another single-skill repository, install the publisher personally or in a separate project to avoid adding a second entry point.
 
 **Requirements** · Python 3.9+ with the standard library. Local audits and packaging work offline. Optional checks use Git, GitHub CLI or Skills CLI. The `--npx` option needs Node.js 22.20+ and npm. Keep the entire publisher folder together. A release decision needs Git history and independent test results.
@@ -24,7 +26,7 @@ Or paste this into your agent.
 Install Skill Publisher from the supplied ZIP or local checkout.
 Copy the skill-publisher folder with its subfolders into my agent's
 skills directory. Preserve existing installations. From the installed
-folder, run python3 -I scripts/publish.py --version and verify 0.7.1.
+folder, run python3 -I scripts/publish.py --version and verify 0.7.2.
 ```
 
 <details>
@@ -38,13 +40,19 @@ Copy [the skill folder](.agents/skills/skill-publisher) into one of these locati
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/skill-publisher` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/skill-publisher` in the CLI |
 
-The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.7.1 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
+The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.7.2 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
 
 </details>
 
 ## First request
 
-Open this checkout in your agent and paste the following.
+This example uses the Publisher source repository, including both guides and the tests. The install ZIP and Skills CLI supply only the skill. If you need a checkout, run this command from a separate directory with Git and network access.
+
+```sh
+git clone --branch v0.7.2 https://github.com/asv3nd3r/skill-publisher.git
+```
+
+Open the `skill-publisher` directory in your agent. The audit itself works offline.
 
 ```text
 Audit Skill Publisher in this folder offline. How many files would go
@@ -52,7 +60,7 @@ into the install ZIP? Check whether both README files and the tests
 would stay outside it. Leave all files as they are.
 ```
 
-For the 0.7.1 source, expect **18 files** in the package, including the two README templates. The finished root READMEs and the test suite stay in the repository. [Reproduce the count](#try-it-locally).
+For the 0.7.2 source, expect **18 files** in the package, including the two README templates. The finished root READMEs and the test suite stay in the repository. [Reproduce the count](#try-it-locally).
 
 ## What to ask
 
@@ -105,13 +113,13 @@ From this repository root, choose a fresh output directory and run the following
 
 ```sh
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --require-bilingual
-python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.7.1 --out "../publisher candidate"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.7.2 --out "../publisher candidate"
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
 ```
 
 The self-check packages **18 files** with a single MIT notice. It keeps tests, documentation for maintainers, CI and the manifest outside the installation. The [standalone test](tests/test_publish.py) reproduces the count and runs the extracted helper in two directory layouts.
 
-In a checkout that already has a `v0.7.1` tag, add `--rebuild --tag v0.7.1` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
+In a checkout that already has a `v0.7.2` tag, add `--rebuild --tag v0.7.2` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
 
 ## Compare a real release
 
@@ -173,7 +181,7 @@ JSON reports separate `package_status` and `package_errors` from `policy_issues`
 
 A nested skill can bundle direct `evals/*.json` files up to 1 MiB each. Each file must contain a nonempty list of records or an object with an `evals` list. Records need a text prompt, input or query plus an output, expected_output or boolean should_trigger. Review examples for private data. Repository-level evals stay outside root-layout packages.
 
-The static review checks common literal Python resource paths and flags potential disclosure through previews or diffs. Dynamic paths, generated files and output handling need manual review.
+The static review checks common literal Python resource paths and flags potential disclosure through previews or diffs. For JavaScript, it looks for calls in output arguments and simple assignments. This is a heuristic. Review dynamic paths, generated files, template literals and data passed through other functions manually.
 
 ### Run a trusted script from the ZIP
 
@@ -248,7 +256,7 @@ The workflow requests read-only repository access. It checks pushes and pull req
 python3 -I -B -m unittest discover -s tests -v
 ```
 
-Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.7.1` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
+Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.7.2` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
 
 The [offline workflow](.github/workflows/offline.yml) targets Python 3.14 on Linux, macOS and Windows and Python 3.9 on Linux. Git and Node.js integration tests skip when the tools are absent. For independent placement and metadata checks, run `python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --gh --check-install` with trusted CLIs on PATH. Hosted CI and end-to-end client tasks require separate verification.
 

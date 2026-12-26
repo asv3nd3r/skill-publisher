@@ -46,6 +46,77 @@ def _path(node):
     return ""
 
 
+_PREVIEW = re.compile(r"(?:unified_diff|context_diff|\w*(?:preview|snippet))", re.I)
+# Lightweight JavaScript tokens. Skip comments and simple string literals.
+_JS_TOKEN = re.compile(
+    r"""//[^\r\n]*|/\*.*?(?:\*/|\Z)|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'"""
+    r"|`(?:\\.|[^`\\$])*`"
+    r"|[\w$]+|=>|===?|!==?|[^\s]", re.S)
+_JS_OUTPUT = {"print", "write_text", "console.log", "console.error", "console.warn",
+              "console.info", "console.debug", "process.stdout.write", "process.stderr.write",
+              "json.dump"}
+
+
+def _js_preview_line(text):
+    """Flag preview calls in output arguments or assigned to a printed variable.
+
+    This is a review hint. It does not resolve scopes, aliases or arbitrary JS.
+    """
+    depth = 0
+    output_depth = None
+    assigned = None
+    previews = {}
+    previous = path = ""
+    line = previous_line = 1
+    end = 0
+    for match in _JS_TOKEN.finditer(text):
+        line += text.count("\n", end, match.start())
+        end = match.end()
+        token = match.group()
+        if token.startswith(("//", "/*")):
+            line += token.count("\n")
+            continue
+        if line > previous_line and not depth and token != "(" and previous not in ("=", ".", "await"):
+            assigned = None
+        if token == "(":
+            depth += 1
+            if output_depth is None and path in _JS_OUTPUT:
+                output_depth = depth
+            elif _PREVIEW.fullmatch(previous):
+                if output_depth is not None:
+                    return previous_line
+                if assigned:
+                    previews[assigned] = previous_line
+        elif token == ")":
+            if depth == output_depth:
+                output_depth = None
+            depth = max(0, depth - 1)
+        elif token == "=":
+            assigned = previous if previous.isidentifier() or previous.startswith("$") else None
+        elif token in (";", "return", "function", "let", "var", "const"):
+            assigned = None
+        elif output_depth is not None and token in previews:
+            return previews[token]
+        # Only a short dotted name is needed to identify an output function.
+        if token == "." or previous == ".":
+            path = (path + token)[-32:]
+        else:
+            path = token
+        previous, previous_line = token, line
+        line += token.count("\n")
+    return None
+
+
+def _preview_line(name, text):
+    if not name.endswith(".py"):
+        return _js_preview_line(text)
+    if re.search(r"\b(?:print|console\.log|write_text|json\.dump)\s*\(", text):
+        for i, line in enumerate(text.splitlines(), 1):
+            if re.search(r"\b(?:unified_diff|context_diff|\w*preview|\w*snippet)\s*\(", line, re.I):
+                return i
+    return None
+
+
 def inspect_scripts(payload, errors, advice):
     dependencies, privacy, review = {}, [], []
     for name, data in payload.items():
@@ -56,12 +127,9 @@ def inspect_scripts(payload, errors, advice):
             continue
         text = data.decode("utf-8", "replace")
         # Record locations only. A preview or diff can be intentional.
-        output = re.search(r"\b(?:print|console\.log|write_text|json\.dump)\s*\(", text)
-        if output:
-            for i, line in enumerate(text.splitlines(), 1):
-                if re.search(r"\b(?:unified_diff|context_diff|\w*preview|\w*snippet)\s*\(", line, re.I):
-                    privacy.append(dict(file=name, line=i, reason="Possible raw preview or diff in output"))
-                    break
+        line = _preview_line(name, text)
+        if line is not None:
+            privacy.append(dict(file=name, line=line, reason="Possible raw preview or diff in output"))
         if not name.endswith(".py"):
             continue
         try:

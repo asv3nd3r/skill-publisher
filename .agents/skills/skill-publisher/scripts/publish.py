@@ -37,7 +37,7 @@ finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}

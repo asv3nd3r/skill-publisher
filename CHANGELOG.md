@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 · 2026-12-26
+
+- Check how JavaScript preview and snippet calls reach diagnostic output. A validator and an unrelated log in the same file no longer trigger a warning.
+- Cover nested calls, simple variables and stderr in offline tests. Reports continue to include only locations and reasons.
+- Link to the install ZIP and show how to get the full source tree for the first audit in both guides.
+
 ## 0.7.1 · 2026-12-26
 
 - Use the same GitHub ZIP targets to compare both READMEs and choose the package filename. Support Markdown links and angle-bracket autolinks.
