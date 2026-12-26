@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 · 2026-12-26
+
+- Compare the candidate ZIP byte for byte with a fresh Publisher build during `audit --gate`. Use `audit --zip FILE --require-canonical` to check an independent builder offline. Historical comparisons still accept deflated archives.
+- Give each workflow configuration its own output key. Report missing or invalid digests by key and reject an unsuccessful build matrix even when the available hashes agree.
+- Read the template manifest as UTF-8 and document LF checkout settings and required job names.
+
 ## 0.8.0 · 2026-12-26
 
 - Build install ZIPs with `ZIP_STORED` to keep archive bytes independent of the compression library. Existing deflated ZIPs remain readable.

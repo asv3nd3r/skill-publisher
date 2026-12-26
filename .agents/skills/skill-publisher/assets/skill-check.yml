@@ -16,6 +16,7 @@ permissions:
   contents: read
 jobs:
   review:
+    name: review (${{ matrix.os }})
     outputs:
       linux: ${{ steps.zip.outputs.linux }}
       macos: ${{ steps.zip.outputs.macos }}
@@ -23,7 +24,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26-intel, windows-latest]
+        include:
+          - os: ubuntu-latest
+            slot: linux
+          - os: macos-26-intel
+            slot: macos
+          - os: windows-latest
+            slot: windows
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
@@ -44,8 +51,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           python -I .github/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version "$VERSION" --out "$RUNNER_TEMP/candidate"
-          ASSET=$(python -I -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))["asset"])' "$RUNNER_TEMP/candidate/MANIFEST.json")
-          python -I .github/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --expect-version "$VERSION" --zip "$RUNNER_TEMP/candidate/$ASSET" --manifest "$RUNNER_TEMP/candidate/MANIFEST.json"
+          ASSET=$(python -I -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1], encoding="utf-8"))["asset"])' "$RUNNER_TEMP/candidate/MANIFEST.json")
+          python -I .github/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --expect-version "$VERSION" --require-canonical --zip "$RUNNER_TEMP/candidate/$ASSET" --manifest "$RUNNER_TEMP/candidate/MANIFEST.json"
           echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
       - name: Record the install ZIP digest
         id: zip
@@ -53,7 +60,7 @@ jobs:
         shell: bash
         env:
           ASSET: ${{ steps.candidate.outputs.asset }}
-          SLOT: ${{ runner.os }}
+          SLOT: ${{ matrix.slot }}
         run: |
           python -IB - <<'PYTHON'
           import hashlib, os, zipfile
@@ -67,19 +74,20 @@ jobs:
           if checksums.splitlines() != [digest + "  " + archive.name]:
               raise SystemExit("SHA256SUMS differs from the candidate ZIP")
           print("ZIP SHA-256", digest)
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              print(os.environ["SLOT"].lower() + "=" + digest, file=out)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", newline="\n") as out:
+              print(os.environ["SLOT"] + "=" + digest, file=out)
           PYTHON
 
   compare:
     name: Compare ZIP SHA-256
     needs: review
-    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - name: Require the same SHA-256 from every build
         env:
+          BUILD_RESULT: ${{ needs.review.result }}
           LINUX_SHA: ${{ needs.review.outputs.linux }}
           MACOS_SHA: ${{ needs.review.outputs.macos }}
           WINDOWS_SHA: ${{ needs.review.outputs.windows }}
@@ -87,8 +95,16 @@ jobs:
           python3 -I - <<'PYTHON'
           import os, re
           hashes = {key: os.environ[key] for key in ("LINUX_SHA", "MACOS_SHA", "WINDOWS_SHA")}
-          if not all(re.fullmatch("[0-9a-f]{64}", value) for value in hashes.values()):
-              raise SystemExit("Missing or invalid ZIP digest")
+          errors = []
+          if os.environ["BUILD_RESULT"] != "success":
+              errors.append("Build matrix did not succeed")
+          for key, value in hashes.items():
+              if not value:
+                  errors.append(f"{key}: missing ZIP digest")
+              elif not re.fullmatch("[0-9a-f]{64}", value):
+                  errors.append(f"{key}: invalid ZIP digest")
+          if errors:
+              raise SystemExit("\n".join(errors))
           if len(set(hashes.values())) != 1:
               raise SystemExit(f"ZIP digest mismatch: {hashes}")
           print("ZIP parity PASS", hashes["LINUX_SHA"])

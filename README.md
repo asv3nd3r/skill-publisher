@@ -26,7 +26,7 @@ Or paste this into your agent.
 Install Skill Publisher from the supplied ZIP or local checkout.
 Copy the skill-publisher folder with its subfolders into my agent's
 skills directory. Preserve existing installations. From the installed
-folder, run python3 -I scripts/publish.py --version and verify 0.8.0.
+folder, run python3 -I scripts/publish.py --version and verify 0.8.1.
 ```
 
 <details>
@@ -40,7 +40,7 @@ Copy [the skill folder](.agents/skills/skill-publisher) into one of these locati
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/skill-publisher` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/skill-publisher` in the CLI |
 
-The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.8.0 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
+The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.8.1 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
 
 </details>
 
@@ -49,7 +49,7 @@ The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user pro
 This example uses the Publisher source repository, including both guides and the tests. The install ZIP and Skills CLI supply only the skill. If you need a checkout, run this command from a separate directory with Git and network access.
 
 ```sh
-git clone --branch v0.8.0 https://github.com/asv3nd3r/skill-publisher.git
+git clone --branch v0.8.1 https://github.com/asv3nd3r/skill-publisher.git
 ```
 
 Open the `skill-publisher` directory in your agent. The audit itself works offline.
@@ -60,7 +60,7 @@ into the install ZIP? Check whether both README files and the tests
 would stay outside it. Leave all files as they are.
 ```
 
-For the 0.8.0 source, expect **18 files** in the package, including the two README templates. The finished root READMEs and the test suite stay in the repository. [Reproduce the count](#try-it-locally).
+For the 0.8.1 source, expect **18 files** in the package, including the two README templates. The finished root READMEs and the test suite stay in the repository. [Reproduce the count](#try-it-locally).
 
 ## What to ask
 
@@ -113,13 +113,13 @@ From this repository root, choose a fresh output directory and run the following
 
 ```sh
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --require-bilingual
-python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.0 --out "../publisher candidate"
-python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.1 --out "../publisher candidate"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --require-canonical --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
 ```
 
 The self-check packages **18 files** with a single MIT notice. It keeps tests, documentation for maintainers, CI and the manifest outside the installation. The [standalone test](tests/test_publish.py) reproduces the count and runs the extracted helper in two directory layouts.
 
-In a checkout that already has a `v0.8.0` tag, add `--rebuild --tag v0.8.0` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
+In a checkout that already has a `v0.8.1` tag, add `--rebuild --tag v0.8.1` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
 
 ## Compare a real release
 
@@ -150,7 +150,8 @@ Read each row from left to right. For example, if the source folder has 4 files 
 | `--skills-cli PATH` | Use a local executable or Node.js entry point instead. |
 | `--npx` | Download and run `skills@1.11.0` through npx with an isolated temporary npm cache. Use only with trusted sources and authorized network access. |
 | `--public-install` | Add to one installer option with `--repo` and either `--tag` or `--latest`. Install the selected tag and the default branch from GitHub in two additional temporary projects. Requires network access, Git and Skills CLI with lockfile v2 support. |
-| `--zip FILE` | Require an exact match against the local package. A mismatch blocks verification. |
+| `--zip FILE` | Compare paths and uncompressed file contents. Older deflated ZIPs remain readable. |
+| `--require-canonical` | With `--zip`, compare every byte against a fresh Publisher build in memory. Use this in CI for an independent ZIP builder. `--gate` applies this check automatically when given a candidate. |
 | `--manifest FILE` | With `--zip`, verify the manifest, including version, repository, filenames, sizes and hashes. Repeat any `--repo` and `--asset` overrides. Use `--expect-version 1.2.0` when the changelog is missing or the version is provisional. |
 
 Choose one of `--check-install`, `--skills-cli` or `--npx`. Each runs [Skills CLI](https://github.com/vercel-labs/skills) with `add`, `--copy` and an explicit client in a fresh temporary project for each selected client. The helper isolates home directories, disables CLI telemetry and compares each installed folder with the source. File placement alone cannot establish discovery or task completion.
@@ -238,6 +239,8 @@ Only `audit --gate` makes the process exit code depend on release evidence. It i
 2. Copy the publisher's [scripts directory](.agents/skills/skill-publisher/scripts) and [license](.agents/skills/skill-publisher/LICENSE) into `.github/skill-publisher/`. The entry point is `.github/skill-publisher/scripts/publish.py`. Leave the publisher's `SKILL.md` out of the target repo.
 3. Run `python -I .github/skill-publisher/scripts/publish.py audit . --strict --require-bilingual` locally. Keep the target's functional tests in a separate job. Review the vendored scripts when updating.
 
+For the same file bytes on all runners, set `* text=auto eol=lf` in `.gitattributes` and review existing line endings. Give every matrix entry a unique `slot` and include its digest in `Compare ZIP SHA-256`. For a versioned run, require every build and the comparison to succeed. Missing or malformed values identify the affected slot.
+
 The workflow requests read-only repository access. It checks pushes and pull requests. A manual run with a new version also builds a temporary candidate and verifies its checksum and manifest. Treat this as a package check. No artifacts are uploaded or published. Review the [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) and [setup-python](https://github.com/actions/setup-python/releases/tag/v7.1.0) pins before updating them.
 
 ## Scope and limits
@@ -256,7 +259,7 @@ The workflow requests read-only repository access. It checks pushes and pull req
 python3 -I -B -m unittest discover -s tests -v
 ```
 
-Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.8.0` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
+Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.8.1` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
 
 The `Compare ZIP SHA-256` job requires matching archive hashes from Linux, macOS and Windows, including the extra Python 3.9 build on Linux. Check the release archive against the digest in that job before publishing.
 

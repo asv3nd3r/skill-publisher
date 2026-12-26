@@ -20,15 +20,19 @@ Substitute the actual archive name. The second command should return `UNKNOWN` (
 
 ## Reproducible archives
 
-Build the same commit on Linux, macOS and Windows. Use LF for tracked text and the default `ZIP_STORED` builder. Preserve sorted names, fixed timestamps, Unix modes and exact file bytes. The workflow template checks a new candidate when dispatched with a version. Include `Compare ZIP SHA-256` and each build in the required jobs. A missing or different digest blocks publication. Verify that the agreed digest equals the candidate manifest, `SHA256SUMS` and the downloaded release ZIP. A content match with an older deflated ZIP does not establish byte identity.
+Build the same commit on Linux, macOS and Windows. Set `* text=auto eol=lf` in `.gitattributes` for tracked text, check existing files and use the default `ZIP_STORED` builder. Give each matrix entry a distinct output key, including separate architectures or Python versions on the same OS. Preserve sorted names, fixed timestamps, Unix modes and exact file bytes. The workflow template checks a new candidate when dispatched with a version. Include `Compare ZIP SHA-256` and each build in the required jobs. A missing or different digest blocks publication. Verify that the agreed digest equals the candidate manifest, `SHA256SUMS` and the downloaded release ZIP. A content match with an older deflated ZIP does not establish byte identity.
+
+The gate rebuilds the candidate in memory and requires byte equality, even for a matching manifest. In CI, check an independent builder with `audit "REPO" --require-bilingual --zip "FILE" --require-canonical`. Plain `--zip` compares file contents and paths. Use `--published-zip` to review earlier releases, including deflated ZIPs.
 
 ## CI queues
 
 For a release with GitHub Actions, agree on the required job names before checking results. Use the exact expanded names from the intended workflow matrix. With permission to contact GitHub, add the following arguments to the complete `audit --gate` command, including the candidate, trusted evidence and digest.
 
 ```sh
---ci-run 123456789 --require-job "test (ubuntu-latest)" --require-job "test (windows-latest)" --require-job "test (macos-26)"
+--ci-run 123456789 --require-job "review (ubuntu-latest)" --require-job "review (windows-latest)" --require-job "review (macos-26-intel)" --require-job "Compare ZIP SHA-256"
 ```
+
+The example matches a manual run of the template with a version. Push and pull request runs of that template omit the ZIP comparison and cannot confirm a release.
 
 The optional check uses `gh api` for one read-only snapshot on github.com. Its requests share 20 seconds. Other explicit audit operations have separate budgets. Without this option the original offline gate remains available. For each workflow, check the commit, run ID and required jobs. Verify the actual assertions, test counts and required steps in the logs before accepting evidence. GitHub can skip conditional steps in successful jobs. A green workflow alone never grants release approval.
 

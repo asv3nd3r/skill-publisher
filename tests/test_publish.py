@@ -1,13 +1,16 @@
 """Offline behavior checks. All writes go to temporary projects."""
 import hashlib
 import json
+import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 import warnings
 import zipfile
@@ -208,6 +211,31 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(member.create_system, 3)
                 self.assertEqual(member.external_attr >> 16, 0o100644)
                 self.assertEqual(member.compress_size, member.file_size)
+
+    def test_workflow_comparisons_check_every_build(self):
+        for file in (ROOT / ".github/workflows/offline.yml", ROOT / ENTRY / "assets/skill-check.yml"):
+            workflow = file.read_text(encoding="utf-8")
+            keys = re.findall(r"^ +slot: (\w+)$", workflow, re.MULTILINE)
+            self.assertEqual(len(keys), 4 if file.name == "offline.yml" else 3)
+            self.assertEqual(len(keys), len(set(keys)))
+            self.assertIn("if: always()", workflow)
+            program = textwrap.dedent(workflow.rsplit("<<'PYTHON'\n", 1)[1].split("          PYTHON")[0])
+            hashes = {slot.upper() + "_SHA": "a" * 64 for slot in keys}
+
+            def run(**overrides):
+                env = {k: v for k, v in os.environ.items() if k.upper() in ("PATH", "SYSTEMROOT")}
+                env.update({"BUILD_RESULT": "success", **hashes, **overrides})
+                return subprocess.run([sys.executable, "-IB", "-"], input=program, text=True,
+                                      capture_output=True, env=env, timeout=10)
+
+            self.assertEqual(run().returncode, 0)
+            for state in ("failure", "skipped", "cancelled"):
+                self.assertNotEqual(run(BUILD_RESULT=state).returncode, 0)
+            for name in hashes:
+                for value in ("", "invalid", "b" * 64):
+                    failed = run(**{name: value})
+                    self.assertNotEqual(failed.returncode, 0)
+                    self.assertIn(name, failed.stderr)
 
     def test_previous_deflated_release_still_matches(self):
         self.prepare()
@@ -761,9 +789,9 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
         for name in ("README.md", "README.ru.md"):
             self.assertIn(b"https://github.com/asv3nd3r/skill-publisher/releases/latest/download/skill-publisher.zip",
                           (ROOT / name).read_bytes())
-        report = self.invoke("prepare", ROOT, "--version", "0.8.0", "--out", self.out, "--require-bilingual")
+        report = self.invoke("prepare", ROOT, "--version", "0.8.1", "--out", self.out, "--require-bilingual")
         self.assertEqual(report["asset"], "skill-publisher.zip")
-        self.assertEqual(report["latest_changelog"], "0.8.0")
+        self.assertEqual(report["latest_changelog"], "0.8.1")
         self.assertEqual(len(report["files"]), 18)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])

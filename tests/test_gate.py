@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 CLI = Path(__file__).resolve().parents[1] / ".agents/skills/skill-publisher/scripts/publish.py"
 
@@ -49,6 +50,49 @@ class Package(unittest.TestCase):
         self.assertEqual(result.returncode, code, (result.stderr, result.stdout[:1000]))
         if code != 2:
             return json.loads(result.stdout)
+
+    def test_canonical_audit_without_release_evidence(self):
+        self.invoke(*self.pack)
+        args = ["audit", self.repo, "--require-canonical"]
+        self.invoke(*args, code=2)
+        path = self.out / "demo.zip"
+        result = self.invoke(*args, "--zip", path)
+        self.assertEqual(result["canonical_zip"],
+                         {"status": "match", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        self.assertEqual(self.invoke(*self.gate, code=3)["canonical_zip"], result["canonical_zip"])
+
+    def test_repacked_candidates_fail_even_with_matching_manifest(self):
+        self.invoke(*self.pack)
+        path = self.out / "demo.zip"
+        meta = self.out / "MANIFEST.json"
+        manifest = json.loads(meta.read_bytes())
+        expected = manifest["sha256"]
+        original = path.read_bytes()
+        for variant in ("deflate", "order", "mode", "timestamp"):
+            with self.subTest(variant=variant):
+                with zipfile.ZipFile(path) as z:
+                    items = [(i, z.read(i)) for i in z.infolist()]
+                # Use the original bytes as the starting point for each change.
+                if variant == "order":
+                    items.reverse()
+                if variant == "mode":
+                    items[0][0].external_attr ^= 0o100 << 16
+                if variant == "timestamp":
+                    items[0][0].date_time = (2020, 1, 1, 0, 0, 0)
+                with zipfile.ZipFile(path, "w") as z:
+                    for info, data in items:
+                        method = zipfile.ZIP_DEFLATED if variant == "deflate" else zipfile.ZIP_STORED
+                        z.writestr(info, data, compress_type=method)
+                raw = path.read_bytes()
+                manifest.update(sha256=hashlib.sha256(raw).hexdigest(), zip_bytes=len(raw))
+                meta.write_text(json.dumps(manifest), encoding="utf-8")
+                args = ["audit", self.repo, "--zip", path, "--manifest", meta]
+                self.assertTrue(self.invoke(*args)["manifest_verified"])
+                for command in (self.gate, [*args, "--require-canonical"]):
+                    result = self.invoke(*command, code=1)
+                    self.assertEqual(result["canonical_zip"], {"status": "different", "sha256": expected})
+                    self.assertEqual(result["package_status"], "FAIL")
+                path.write_bytes(original)
 
     def test_snapshot_arguments_require_scope(self):
         for flags in (["--ci-run", "1"], ["--require-job", "Linux"],

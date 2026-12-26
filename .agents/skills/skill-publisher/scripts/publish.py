@@ -37,7 +37,7 @@ finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}
@@ -1025,6 +1025,10 @@ def markdown(r):
         z = r["verified_zip"]
         lines += ["", "## ZIP matched local files", f"{z['matched_files']} files · {z['bytes']} bytes",
                   "", f"SHA-256 `{z['sha256']}`"]
+    if "canonical_zip" in r:
+        expected = r["canonical_zip"]
+        lines += ["", "## Publisher build", f"Byte comparison · {expected['status']}",
+                  "", f"Expected SHA-256 `{expected['sha256']}`"]
     lines += ["", "## Limits",
               "Static signals cannot establish task success or hosted CI results. External evidence depends "
               "on the selected reviewer or job. Verify provenance and rights separately. Publication requires owner approval."]
@@ -1132,6 +1136,8 @@ def main():
     check.add_argument("--gate", action="store_true", help="Require strict packaging and observed release checks. Unknown exits 3")
     check.add_argument("--evidence", type=Path, help="External JSON observations for --gate")
     check.add_argument("--evidence-sha256", help="Evidence digest supplied independently by a trusted reviewer or job")
+    check.add_argument("--require-canonical", action="store_true",
+                       help="Require --zip to match a fresh Publisher build byte for byte. Implied by --gate.")
     check.add_argument("--manifest", type=Path, help="Verify MANIFEST.json with --zip")
     check.add_argument("--expect-version", help="Expected version for manifest verification")
     check.add_argument("--zip", type=Path, help="Compare against local package files without extracting")
@@ -1157,6 +1163,8 @@ def main():
             result.update(detail="Verify package, digest, script, timeout and expected JSON fields.")
         print(json.dumps(result) if args.json else result["status"])
         return int(result["status"] != "PASS")
+    if args.command == "audit" and args.require_canonical and not args.zip:
+        parser.error("--require-canonical requires --zip.")
     args.strict = args.strict or args.gate
     if getattr(args, "ci_run", None) is not None:
         if (not args.gate or not args.repo or not re.fullmatch(r"[1-9][0-9]{0,19}", args.ci_run)
@@ -1227,7 +1235,16 @@ def main():
             verify(raw, report, payload)
         elif args.zip:
             try:
-                verify(read_zip(args.zip), report, payload)
+                raw = read_zip(args.zip)
+                verify(raw, report, payload)
+                if (args.require_canonical or args.gate) and not report["blockers"]:
+                    expected = build(report["name"], payload)
+                    matches = raw == expected
+                    report["canonical_zip"] = dict(status="match" if matches else "different",
+                                                   sha256=digest(expected))
+                    if not matches:
+                        report["blockers"].append(
+                            "ZIP bytes differ from the Publisher build. Rebuild the candidate with prepare.")
                 if args.zip.name != report["asset"]:
                     report["strict_issues"].append("The candidate ZIP filename differs from the planned asset.")
                 if args.manifest and args.strict and args.zip.name != report["asset"]:

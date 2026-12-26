@@ -26,7 +26,7 @@ npx skills add asv3nd3r/skill-publisher --copy
 Установи Skill Publisher из приложенного ZIP или локального репозитория.
 Скопируй папку skill-publisher со всеми вложенными файлами в каталог
 скиллов моего агента. Сохрани существующие установки. Из установленной
-папки запусти python3 -I scripts/publish.py --version и проверь, что версия 0.8.0.
+папки запусти python3 -I scripts/publish.py --version и проверь, что версия 0.8.1.
 ```
 
 <details>
@@ -40,7 +40,7 @@ npx skills add asv3nd3r/skill-publisher --copy
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/skill-publisher` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/skill-publisher` в CLI |
 
-Путь должен заканчиваться на `skill-publisher/SKILL.md`. В Windows символ `~` обозначает папку профиля пользователя. В версии 0.8.0 имя папки сохранилось. Перед обновлением сохраните свои правки и перенесите старую папку за пределы каталога скиллов. Скопируйте новую папку целиком. При необходимости начните новый сеанс.
+Путь должен заканчиваться на `skill-publisher/SKILL.md`. В Windows символ `~` обозначает папку профиля пользователя. В версии 0.8.1 имя папки сохранилось. Перед обновлением сохраните свои правки и перенесите старую папку за пределы каталога скиллов. Скопируйте новую папку целиком. При необходимости начните новый сеанс.
 
 </details>
 
@@ -49,7 +49,7 @@ npx skills add asv3nd3r/skill-publisher --copy
 Для этого примера нужны исходники Publisher с двумя README и тестами. Установочный ZIP и Skills CLI содержат только сам скилл. Если у вас ещё нет копии исходников, выполните команду в отдельной папке с доступом к сети и установленным Git.
 
 ```sh
-git clone --branch v0.8.0 https://github.com/asv3nd3r/skill-publisher.git
+git clone --branch v0.8.1 https://github.com/asv3nd3r/skill-publisher.git
 ```
 
 Откройте папку `skill-publisher` в агенте. Саму проверку можно выполнить без сети.
@@ -60,7 +60,7 @@ git clone --branch v0.8.0 https://github.com/asv3nd3r/skill-publisher.git
 за пределами архива. Ничего не меняй.
 ```
 
-В версии 0.8.0 в архив попадает **18 файлов**, включая два шаблона README. Готовые README из корня проекта и тесты остаются в репозитории. [Как повторить проверку](#локальная-проверка).
+В версии 0.8.1 в архив попадает **18 файлов**, включая два шаблона README. Готовые README из корня проекта и тесты остаются в репозитории. [Как повторить проверку](#локальная-проверка).
 
 ## О чём спросить
 
@@ -113,13 +113,13 @@ git clone --branch v0.8.0 https://github.com/asv3nd3r/skill-publisher.git
 
 ```sh
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --require-bilingual
-python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.0 --out "../publisher candidate"
-python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.1 --out "../publisher candidate"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --require-canonical --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
 ```
 
 Получится архив из **18 файлов** с одной копией лицензии MIT. Тесты, документация для разработчиков, CI и манифест останутся за его пределами. [Отдельный тест](tests/test_publish.py) проверяет число файлов и запускает распакованную программу при двух вариантах расположения скилла.
 
-Если в репозитории уже есть тег `v0.8.0`, добавьте к `prepare` параметры `--rebuild --tag v0.8.0` для повторной сборки тех же файлов. Пока работаете над изменениями, достаточно `audit`.
+Если в репозитории уже есть тег `v0.8.1`, добавьте к `prepare` параметры `--rebuild --tag v0.8.1` для повторной сборки тех же файлов. Пока работаете над изменениями, достаточно `audit`.
 
 ## Сравнение с релизом
 
@@ -152,7 +152,8 @@ python3 -I scripts/publish.py audit "/source/project" --installed "/skills/sampl
 | `--skills-cli PATH` | Позволяет выбрать локальный исполняемый файл или точку входа Node.js. |
 | `--npx` | Загружает и запускает `skills@1.11.0` через npx с отдельным временным кешем npm. Используйте только с доверенными исходниками и разрешением на выход в сеть. |
 | `--public-install` | Устанавливает версии по тегу и из основной ветки GitHub в два дополнительных временных проекта. Укажите способ установки, `--repo` и один из параметров `--tag` или `--latest`. Нужны сеть, Git и Skills CLI с поддержкой файла блокировки версии 2. |
-| `--zip FILE` | Требует точного совпадения содержимого архива с локальным пакетом. Любое расхождение блокирует проверку. |
+| `--zip FILE` | Сверяет пути и содержимое файлов внутри архива. Поддерживает старые архивы со сжатием Deflate. |
+| `--require-canonical` | Вместе с `--zip` сверяет каждый байт архива со свежей сборкой Publisher в памяти. Подходит для проверки собственного сборщика в CI. При проверке кандидата `--gate` включает эту сверку автоматически. |
 | `--manifest FILE` | Вместе с `--zip` сверяет версию, репозиторий, имена, размеры и хеши файлов. Повторите значения `--repo` и `--asset`, если указывали их при сборке. Если нет журнала изменений или версия предварительная, задайте `--expect-version 1.2.0`. |
 
 Выберите один из трёх параметров установки — `--check-install`, `--skills-cli` или `--npx`. Для каждого клиента Publisher запускает [Skills CLI](https://github.com/vercel-labs/skills) с `add`, `--copy` и именем клиента в отдельном временном проекте. Он использует временные домашние каталоги, отключает телеметрию CLI и сверяет файлы с исходниками. У Codex и Antigravity общий путь установки в проекте, у Claude Code свой. Чтобы подтвердить, что агент видит скилл и справляется с задачей, нужны отдельные тесты.
@@ -244,6 +245,8 @@ python3 -I scripts/publish.py audit "/source/project" --gate --require-bilingual
 2. Скопируйте [папку scripts](.agents/skills/skill-publisher/scripts) и [лицензию](.agents/skills/skill-publisher/LICENSE) в `.github/skill-publisher/`. Точка входа — `.github/skill-publisher/scripts/publish.py`. Оставьте `SKILL.md` самого Publisher за пределами проекта.
 3. Запустите локально `python -I .github/skill-publisher/scripts/publish.py audit . --strict --require-bilingual`. Выполняйте функциональные тесты проекта отдельным заданием. При обновлении просматривайте изменения в скопированных скриптах.
 
+Чтобы текстовые файлы на всех ОС совпадали побайтово, добавьте `* text=auto eol=lf` в `.gitattributes` и проверьте окончания строк в репозитории. Для каждой конфигурации задайте уникальный `slot` и включите её хеш в `Compare ZIP SHA-256`. При запуске с версией требуйте успеха всех сборок и итоговой сверки. Если хеш отсутствует или записан с ошибкой, сообщение укажет конфигурацию.
+
 Сценарий запрашивает только чтение, проверяет изменения при push и pull request и ничего не публикует. Ручной запуск с новой версией дополнительно собирает временный архив, проверяет манифест и контрольную сумму. Сценарий проверяет пакет и не выгружает артефакты. Перед обновлением сверьте версии [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) и [setup-python](https://github.com/actions/setup-python/releases/tag/v7.1.0).
 
 ## Ограничения и работа с данными
@@ -263,7 +266,7 @@ python3 -I scripts/publish.py audit "/source/project" --gate --require-bilingual
 python3 -I -B -m unittest discover -s tests -v
 ```
 
-Для проверки доверенного архива из примера запустите `python3 -IB tests/smoke_package.py "../publisher candidate" 0.8.0`. Перед запуском установленной программы тест сверяет контрольную сумму, список файлов и их содержимое с исходниками.
+Для проверки доверенного архива из примера запустите `python3 -IB tests/smoke_package.py "../publisher candidate" 0.8.1`. Перед запуском установленной программы тест сверяет контрольную сумму, список файлов и их содержимое с исходниками.
 
 Задание `Compare ZIP SHA-256` требует совпадения хешей архивов для Linux, macOS и Windows, включая дополнительную сборку на Python 3.9 в Linux. Перед публикацией сверьте архив выпуска с хешем из этого задания.
 

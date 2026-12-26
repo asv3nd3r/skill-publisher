@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   check:
+    name: check (${{ matrix.os }}, ${{ matrix.python }})
     outputs:
       linux: ${{ steps.zip.outputs.linux }}
       macos: ${{ steps.zip.outputs.macos }}
@@ -12,11 +13,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26-intel, windows-latest]
-        python: ['3.14']
         include:
-          # Python 3.9 builds are available for Ubuntu 24.04.
+          - os: ubuntu-latest
+            slot: linux
+            python: '3.14'
+          - os: macos-26-intel
+            slot: macos
+            python: '3.14'
+          - os: windows-latest
+            slot: windows
+            python: '3.14'
           - os: ubuntu-24.04
+            slot: linux39
             python: '3.9'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -33,19 +41,19 @@ jobs:
         shell: bash
         run: |
           args=()
-          if git show-ref --verify --quiet refs/tags/v0.8.0; then
-            args+=(--rebuild --tag v0.8.0)
+          if git show-ref --verify --quiet refs/tags/v0.8.1; then
+            args+=(--rebuild --tag v0.8.1)
           fi
-          python -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.0 --out "../publisher candidate" "${args[@]}"
+          python -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.1 --out "../publisher candidate" "${args[@]}"
       - name: Verify the ZIP and manifest
-        run: python -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --expect-version 0.8.0 --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
+        run: python -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --expect-version 0.8.1 --require-canonical --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
       - name: Run the exact packaged publisher in isolation
-        run: python -IB tests/smoke_package.py "../publisher candidate" 0.8.0
+        run: python -IB tests/smoke_package.py "../publisher candidate" 0.8.1
       - name: Record the install ZIP digest
         id: zip
         shell: bash
         env:
-          SLOT: ${{ matrix.python == '3.9' && 'linux39' || runner.os }}
+          SLOT: ${{ matrix.slot }}
         run: |
           python -IB - <<'PYTHON'
           import hashlib, os, zipfile
@@ -56,18 +64,20 @@ jobs:
                   raise SystemExit("Expected a nonempty ZIP_STORED package")
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           print("ZIP SHA-256", digest)
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              print(os.environ["SLOT"].lower() + "=" + digest, file=out)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8", newline="\n") as out:
+              print(os.environ["SLOT"] + "=" + digest, file=out)
           PYTHON
 
   compare:
     name: Compare ZIP SHA-256
     needs: check
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - name: Require the same SHA-256 from every build
         env:
+          BUILD_RESULT: ${{ needs.check.result }}
           LINUX_SHA: ${{ needs.check.outputs.linux }}
           MACOS_SHA: ${{ needs.check.outputs.macos }}
           WINDOWS_SHA: ${{ needs.check.outputs.windows }}
@@ -76,8 +86,16 @@ jobs:
           python3 -I - <<'PYTHON'
           import os, re
           hashes = {key: os.environ[key] for key in ("LINUX_SHA", "MACOS_SHA", "WINDOWS_SHA", "LINUX39_SHA")}
-          if not all(re.fullmatch("[0-9a-f]{64}", value) for value in hashes.values()):
-              raise SystemExit("Missing or invalid ZIP digest")
+          errors = []
+          if os.environ["BUILD_RESULT"] != "success":
+              errors.append("Build matrix did not succeed")
+          for key, value in hashes.items():
+              if not value:
+                  errors.append(f"{key}: missing ZIP digest")
+              elif not re.fullmatch("[0-9a-f]{64}", value):
+                  errors.append(f"{key}: invalid ZIP digest")
+          if errors:
+              raise SystemExit("\n".join(errors))
           if len(set(hashes.values())) != 1:
               raise SystemExit(f"ZIP digest mismatch: {hashes}")
           print("ZIP parity PASS", hashes["LINUX_SHA"])

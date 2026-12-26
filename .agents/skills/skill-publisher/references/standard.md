@@ -47,7 +47,7 @@ Check the working tree, version and changelog. Prefer a clean export for packagi
 
 Interpret each comparison in the direction shown. Missing paths are absent from the first set. The folder is the directory a client copies. The package also includes root notices. A tag can predate a license added to the main branch. An old release can match that tag exactly while omitting the new notice. If an installed copy has extra tests and lacks UI metadata, check earlier layouts before suggesting an upgrade.
 
-Use `--published-zip` for historical evidence. Use `--zip` to enforce exact candidate paths and bytes. Keep MANIFEST.json beside the ZIP. When the changelog or repository mapping is missing, supply `--expect-version` or `--repo` from independent evidence. Check SHA-256 against a trusted copy. An unsigned manifest cannot authenticate its author.
+Use `--published-zip` for historical evidence. Use `--zip` to check member paths and file contents. Add `--require-canonical` to check the archive bytes against a fresh build. The gate enforces this for candidates. Keep MANIFEST.json beside the ZIP. When the changelog or repository mapping is missing, supply `--expect-version` or `--repo` from independent evidence. Check SHA-256 against a trusted copy. An unsigned manifest cannot authenticate its author.
 
 For direct GitHub CLI review of the usual nested layout, run `gh skill publish --dry-run .agents/skills`. A root scan can miss the skill. The helper runs the same validation on a temporary metadata copy so remote settings remain untested.
 
