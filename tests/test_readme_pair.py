@@ -80,3 +80,55 @@ class ReadmePairTests(unittest.TestCase):
             en = f"{before}{start}\n## What to ask{after}\n{end}\n"
             row = inspect_pair(en, self.ru)["files"]["README.md"]
             self.assertEqual((row["prompts"], row["conversations"]), (0, 0))
+
+    def test_quotes_allow_wrapping_and_another_paragraph_in_both_languages(self):
+        en = self.en.replace("Sample START_TASK", "Sample\n> START_TASK")
+        ru = self.ru.replace("Пример FEASIBLE_RESULT", "Пример\n> FEASIBLE_RESULT\n>\n> Ещё один абзац.")
+        self.assertEqual(inspect_pair(en, ru)["issues"], [])
+
+    def test_quote_continuations_do_not_supply_a_role(self):
+        for prefix in ("", "**You** · ", "**Narrator** · "):
+            en = self.en.replace("**Agent** · Sample REFINED_RESULT", prefix + "Another line")
+            self.assertEqual(inspect_pair(en, self.ru)["files"]["README.md"]["conversations"], 1)
+
+    def test_same_question_split_differently_is_not_a_follow_up(self):
+        en = self.en.replace("Sample FOLLOW_UP_ON_RESULT", "Sample\n> START_TASK")
+        self.assertEqual(inspect_pair(en, self.ru)["files"]["README.md"]["conversations"], 1)
+
+    def test_html_comment_literals_in_prompts_and_code_spans(self):
+        for literal in ("`<!--`", "``literal ` <!--``", "```<!--```", "```html\n<!--\n```", "~~~html\n<!--\n~~~"):
+            en = self.en.replace("Sample SAMPLE_INPUT", literal)
+            with self.subTest(literal=literal):
+                self.assertEqual(inspect_pair(en, self.ru)["issues"], [])
+        ru = self.ru.replace("Пример FIRST_REQUEST", "Найди <!-- в HTML.")
+        self.assertEqual(inspect_pair(self.en, ru)["issues"], [])
+
+    def test_comment_after_code_stays_hidden(self):
+        for intro in ("`<!--`", "```html\n<!--\n```"):
+            en = self.en.replace("Sample SAMPLE_INPUT", intro + "\n<!--\n```text\nHidden\n```\n-->")
+            en = en.replace("Sample FIRST_REQUEST", "")
+            self.assertFalse(inspect_pair(en, self.ru)["files"]["README.md"]["first_request"])
+        en = self.en.replace("Sample SAMPLE_INPUT", "`unmatched <!--")
+        self.assertFalse(inspect_pair(en, self.ru)["files"]["README.md"]["first_request"])
+
+    def test_indented_prompt_and_indented_fence_literal(self):
+        for value in ("    Check this", "\tCheck this", "    ```\n    Check this"):
+            en = self.en.replace("Sample FIRST_REQUEST", value)
+            self.assertEqual(inspect_pair(en, self.ru)["issues"], [])
+
+    def test_empty_heading_and_markup_do_not_count_as_a_result(self):
+        for value in ("### Notes", "###### Notes", "<details>\n</details>", "### Notes\n<!-- Output -->"):
+            en = self.en.replace("Sample EXPECTED_RESULT", value)
+            with self.subTest(value=value):
+                self.assertFalse(inspect_pair(en, self.ru)["files"]["README.md"]["expected_result"])
+        en = self.en.replace("Sample EXPECTED_RESULT", "### Notes\n\nSee **three rows**.")
+        self.assertEqual(inspect_pair(en, self.ru)["issues"], [])
+
+    def test_zip_links_match_by_target_and_keep_filename_case(self):
+        url = "https://github.com/org/demo/releases/latest/download/demo.zip"
+        en = self.en.replace(f"[Download the install ZIP]({url})", f"<{url}>")
+        self.assertNotEqual(en, self.en)
+        query = en.replace(f"<{url}>", f"<{url}?download=1>")
+        self.assertEqual(inspect_pair(query, self.ru)["issues"], [])
+        self.assertEqual(inspect_pair(en, self.ru)["issues"], [])
+        self.assertTrue(inspect_pair(en.replace("demo.zip", "Demo.zip"), self.ru)["issues"])

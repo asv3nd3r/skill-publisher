@@ -31,12 +31,14 @@ class PublishTests(unittest.TestCase):
         self.license.write_bytes(b"Sample license\n")
         self.out = self.home / "release copy"
 
-    def invoke(self, *args, code=0, cli=CLI):
-        result = subprocess.run([sys.executable, "-I", str(cli), *map(str, args), "--json"],
-                                cwd=self.home, capture_output=True, timeout=30)
+    def invoke(self, *args, code=0, cli=CLI, markdown=False):
+        command = [sys.executable, "-I", str(cli), *map(str, args)]
+        if not markdown:
+            command.append("--json")
+        result = subprocess.run(command, cwd=self.home, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, code, result.stderr + result.stdout)
         if code != 2:
-            return json.loads(result.stdout)
+            return result.stdout.decode("utf-8") if markdown else json.loads(result.stdout)
 
     def prepare(self, code=0, out=None):
         return self.invoke("prepare", self.repo, "--out", out or self.out, "--version", "v1.0.0",
@@ -601,11 +603,63 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
         self.invoke(*args, "--require-bilingual", code=1)
         self.assertFalse(self.out.exists())
 
-    def test_bilingual_candidate_keeps_both_readmes_outside_install(self):
+    def bilingual_profile(self, english="", russian=""):
         args = self.profile()
-        for name in ("README.md", "README.ru.md"):
+        for name, extra in (("README.md", english), ("README.ru.md", russian)):
             data = (ROOT / name).read_bytes().replace(b"asv3nd3r/skill-publisher", b"demo/demo")
-            (self.repo / name).write_bytes(data)
+            (self.repo / name).write_bytes(data + ("\n" + extra + "\n").encode("utf-8"))
+        return args
+
+    def test_bilingual_zip_autolink_matches_markdown_and_selects_asset(self):
+        url = "https://github.com/demo/demo/releases/latest/download/custom.zip"
+        args = self.bilingual_profile(f"<{url}>", f"[ZIP]({url})")
+        result = self.invoke(*args, "--require-bilingual")
+        self.assertEqual(result["readme_pair"]["status"], "PASS")
+        self.assertEqual(result["asset"], "custom.zip")
+        self.assertFalse((self.out / "demo.zip").exists())
+        report = self.invoke("audit", self.repo, "--strict", "--require-bilingual",
+                             "--zip", self.out / "custom.zip", "--manifest", self.out / "MANIFEST.json")
+        self.assertTrue(report["manifest_verified"])
+
+    def test_hidden_download_does_not_choose_an_asset(self):
+        url = "https://github.com/demo/demo/releases/latest/download/custom.zip"
+        args = self.bilingual_profile(f"<!-- <{url}> -->", "")
+        result = self.invoke(*args, "--require-bilingual")
+        self.assertEqual(result["asset"], "demo.zip")
+        self.assertTrue((self.out / "demo.zip").is_file())
+
+    def test_bilingual_zip_autolinks_disagree_before_writing(self):
+        url = "https://github.com/demo/demo/releases/latest/download/"
+        args = self.bilingual_profile(f"<{url}custom.zip>", f"<{url}other.zip>")
+        result = self.invoke(*args, "--require-bilingual", code=1)
+        self.assertIn("ZIP", str(result["readme_pair"]["issues"]))
+        self.assertFalse(self.out.exists())
+
+    def test_bilingual_zip_autolink_conflicts_with_asset_override(self):
+        link = "<https://github.com/demo/demo/releases/latest/download/custom.zip>"
+        args = self.bilingual_profile(link, link)
+        result = self.invoke(*args, "--require-bilingual", "--asset", "other.zip", code=1)
+        self.assertEqual(result["readme_pair"]["status"], "PASS")
+        self.assertTrue(result["repository_conflict"])
+        self.assertFalse(self.out.exists())
+
+    def test_bilingual_partial_pair_advice_and_markdown_report(self):
+        self.bilingual_profile()
+        (self.repo / "README.ru.md").unlink()
+        args = ("audit", self.repo, "--strict")
+        advisory = self.invoke(*args)
+        self.assertEqual(advisory["blockers"], [])
+        self.assertEqual(advisory["policy_issues"], [])
+        self.assertIn("Supply a nonempty README.ru.md.", advisory["recommendations"])
+        for flags, mode, code in (((), "advisory", 0), (("--require-bilingual",), "required", 1)):
+            with self.subTest(mode=mode):
+                report = self.invoke(*args, *flags, code=code, markdown=True)
+                self.assertIn(f"## Bilingual README structure · INCOMPLETE ({mode})", report)
+                self.assertIn("README.ru.md · 0 prompts · 0 conversations", report)
+                self.assertIn("Supply a nonempty README.ru.md.", report)
+
+    def test_bilingual_candidate_keeps_both_readmes_outside_install(self):
+        args = self.bilingual_profile()
         candidate = self.invoke(*args, "--require-bilingual")
         self.assertEqual(candidate["readme_pair"]["status"], "PASS")
         self.assertEqual(set(candidate["files"]), {"SKILL.md", "LICENSE"})
@@ -625,8 +679,8 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
             self.assertNotIn(key.decode(), str(report))
 
     def test_real_zip_outside_checkout(self):
-        report = self.invoke("prepare", ROOT, "--version", "0.7.0", "--out", self.out)
-        self.assertEqual(report["latest_changelog"], "0.7.0")
+        report = self.invoke("prepare", ROOT, "--version", "0.7.1", "--out", self.out)
+        self.assertEqual(report["latest_changelog"], "0.7.1")
         self.assertEqual(len(report["files"]), 18)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])

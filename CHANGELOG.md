@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 · 2026-12-26
+
+- Use the same GitHub ZIP targets to compare both READMEs and choose the package filename. Support Markdown links and angle-bracket autolinks.
+- Count wrapped dialogue turns and indented prompts. Keep HTML comment examples in code and require result text beyond a heading.
+- Complete the Russian CLI, probe and YAML reference. Test both advisory and required documentation reports.
+
 ## 0.7.0 · 2026-12-26
 
 - Include English and Russian README templates with language switches, a first request, task examples and follow-up conversations.

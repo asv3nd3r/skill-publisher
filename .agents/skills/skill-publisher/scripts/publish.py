@@ -31,13 +31,13 @@ try:
     from preflight import preflight
     from resources import inspect_resources
     from package_checks import inspect_scripts, probe, valid_suite
-    from readme_pair import inspect_pair
+    from readme_pair import inspect_pair, visible_markdown, zip_targets
     from remote import public_install, public_lines
 finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}
@@ -121,6 +121,7 @@ def read_docs(files, errors, advice, repo):
             advice.append(f"Add a nonempty {key} before publication.")
     readme = docs.get("README.md", "")
     pair = inspect_pair(readme, docs.get("README.ru.md", ""))
+    readme = visible_markdown(readme)
     tests, scenarios = test_sources(files, repo)
     workflows = [f for f, n in files.items() if n is not None and re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", f)]
     checks = {
@@ -272,10 +273,8 @@ def inspect_skill(payload, body, readme, name, errors, advice):
                 manifests=[f for f in payload if Path(f).name in {"package.json", "requirements.txt", "pyproject.toml", "Cargo.toml", "go.mod"}])
 
 
-def asset_name(readme, name, override, report):
-    links = sorted(set(re.findall(
-        r"https://github\.com/[\w.-]+/[\w.-]+/releases/latest/download/([^)\s?#]+\.zip)(?=[)\s?#]|$)",
-        readme, re.I)))
+def asset_name(downloads, name, override, report):
+    links = sorted({filename for _, filename in downloads})
     if not override and len(links) == 1 and safe_asset(links[0]):
         return links[0]
     asset = override or name + ".zip"
@@ -366,7 +365,7 @@ def audit(repo, version=None, asset=None, slug=None):
     if PRIVATE.search(notes.encode()):
         notes = "[redacted]"
     report["repository_conflict"] = False
-    report["asset"] = asset_name(readme, name, asset, report)
+    report["asset"] = asset_name(zip_targets(readme), name, asset, report)
     report.update(name=name, description=desc, instruction_lines=len(body.splitlines()), latest_changelog=latest,
                   candidate_version=version, changes=notes, package_bytes=sum(map(len, payload.values())),
                   skill_tree_files=sum(n is not None and PurePosixPath(f).is_relative_to(base) for f,n in files.items()),
@@ -679,6 +678,7 @@ def inspect_standard(report, readme, text, fields, slug, base, files, repo):
     report["license"] = license_id
     documented = sorted({m.rstrip(".") for m in re.findall(
         r"npx skills add (?:https://github\.com/)?([\w-]+/[\w.-]+)", readme)})
+    # Also check the repository of non-ZIP downloads such as checksum files.
     links = re.findall(r"github\.com/([\w-]+/[\w.-]+)/releases/latest/download/", readme, re.I)
     ambiguous = len({d.lower() for d in documented + links}) > 1
     if ambiguous:
