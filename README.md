@@ -26,7 +26,7 @@ Or paste this into your agent.
 Install Skill Publisher from the supplied ZIP or local checkout.
 Copy the skill-publisher folder with its subfolders into my agent's
 skills directory. Preserve existing installations. From the installed
-folder, run python3 -I scripts/publish.py --version and verify 0.7.2.
+folder, run python3 -I scripts/publish.py --version and verify 0.8.0.
 ```
 
 <details>
@@ -40,7 +40,7 @@ Copy [the skill folder](.agents/skills/skill-publisher) into one of these locati
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/skill-publisher` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/skill-publisher` in the CLI |
 
-The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.7.2 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
+The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user profile. Version 0.8.0 keeps the previous skill folder name. Replace the entire folder when upgrading from an earlier version. Preserve edits and move the previous folder outside the skills directory before replacing it. Start a new session if needed.
 
 </details>
 
@@ -49,7 +49,7 @@ The path ends in `skill-publisher/SKILL.md`. On Windows, `~` means your user pro
 This example uses the Publisher source repository, including both guides and the tests. The install ZIP and Skills CLI supply only the skill. If you need a checkout, run this command from a separate directory with Git and network access.
 
 ```sh
-git clone --branch v0.7.2 https://github.com/asv3nd3r/skill-publisher.git
+git clone --branch v0.8.0 https://github.com/asv3nd3r/skill-publisher.git
 ```
 
 Open the `skill-publisher` directory in your agent. The audit itself works offline.
@@ -60,7 +60,7 @@ into the install ZIP? Check whether both README files and the tests
 would stay outside it. Leave all files as they are.
 ```
 
-For the 0.7.2 source, expect **18 files** in the package, including the two README templates. The finished root READMEs and the test suite stay in the repository. [Reproduce the count](#try-it-locally).
+For the 0.8.0 source, expect **18 files** in the package, including the two README templates. The finished root READMEs and the test suite stay in the repository. [Reproduce the count](#try-it-locally).
 
 ## What to ask
 
@@ -113,13 +113,13 @@ From this repository root, choose a fresh output directory and run the following
 
 ```sh
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --require-bilingual
-python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.7.2 --out "../publisher candidate"
+python3 -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.0 --out "../publisher candidate"
 python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
 ```
 
 The self-check packages **18 files** with a single MIT notice. It keeps tests, documentation for maintainers, CI and the manifest outside the installation. The [standalone test](tests/test_publish.py) reproduces the count and runs the extracted helper in two directory layouts.
 
-In a checkout that already has a `v0.7.2` tag, add `--rebuild --tag v0.7.2` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
+In a checkout that already has a `v0.8.0` tag, add `--rebuild --tag v0.8.0` to `prepare` to reproduce the tagged files. Use `audit` alone for work in progress.
 
 ## Compare a real release
 
@@ -247,7 +247,7 @@ The workflow requests read-only repository access. It checks pushes and pull req
 - This profile accepts a portable UTF-8 YAML subset. For `name`, use 1–64 characters in total. Separate groups of lowercase ASCII letters and digits with single hyphens. For `description`, use 1–1,024 characters without angle brackets. Optional fields include `license`, `compatibility` (up to 500 characters), `allowed-tools` and a flat string-to-string mapping in `metadata`. Plain, quoted and multiline block strings are supported. Quote ambiguous values. Avoid anchors, tags and complex collections. The header limit is 65,536 characters. Imports, documentation coverage, CI runners, standalone test signals and credential patterns are heuristics. Review dynamic dependencies, privacy, licensing and complex markup manually.
 - Text footprint counts bytes and Unicode characters for `SKILL.md` and each UTF-8 reference. The rough estimate uses four characters per token, rounded up per file. Actual context usage depends on language, tokenizer and which references the agent loads.
 - The package includes `SKILL.md`, `agents/`, `scripts/`, `references/`, `assets/`, applicable notices and eligible evaluation suites. It requires a nonempty LICENSE or COPYING file. A root entry can cause a directory installer to copy extra repository files. Check the file table before distributing.
-- Input limits are 64 MiB per inventory or unpacked ZIP, 128 MiB per supplied ZIP and 1 MiB per README or changelog. External evidence is limited to 1 MiB. Static verification reads stored or deflated members without extracting. Fixed timestamps and normalized permissions support repeat builds. Compression libraries can produce different archive hashes.
+- Input limits are 64 MiB per inventory or unpacked ZIP, 128 MiB per supplied ZIP and 1 MiB per README or changelog. External evidence is limited to 1 MiB. Static verification reads stored or deflated members without extracting. New ZIPs use `ZIP_STORED` with sorted paths, fixed timestamps and normalized permissions. They take more space in transit. The installed files take the same space.
 - Review reports privately. They can include filenames, metadata, dependency declarations and local changes.
 
 ## Development
@@ -256,7 +256,9 @@ The workflow requests read-only repository access. It checks pushes and pull req
 python3 -I -B -m unittest discover -s tests -v
 ```
 
-Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.7.2` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
+Use `python3 -IB tests/smoke_package.py "../publisher candidate" 0.8.0` to exercise the exact trusted archive produced above. The test verifies its digest, inventory and bytes against this checkout before running the installed CLI.
+
+The `Compare ZIP SHA-256` job requires matching archive hashes from Linux, macOS and Windows, including the extra Python 3.9 build on Linux. Check the release archive against the digest in that job before publishing.
 
 The [offline workflow](.github/workflows/offline.yml) targets Python 3.14 on Linux, macOS and Windows and Python 3.9 on Linux. Git and Node.js integration tests skip when the tools are absent. For independent placement and metadata checks, run `python3 -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --gh --check-install` with trusted CLIs on PATH. Hosted CI and end-to-end client tasks require separate verification.
 

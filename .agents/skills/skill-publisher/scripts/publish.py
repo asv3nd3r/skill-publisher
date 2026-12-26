@@ -37,7 +37,7 @@ finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.7.2"
+VERSION = "0.8.0"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}
@@ -386,7 +386,7 @@ def build(name, payload):
             info.create_system = 3
             mode = 0o755 if path.startswith("scripts/") and data.startswith(b"#!") else 0o644
             info.external_attr = (stat.S_IFREG | mode) << 16
-            archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            archive.writestr(info, data, compress_type=zipfile.ZIP_STORED)
     return buf.getvalue()
 
 

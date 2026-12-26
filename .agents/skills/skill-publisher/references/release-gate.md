@@ -18,6 +18,10 @@ Substitute the actual archive name. The second command should return `UNKNOWN` (
 - For a personal project, pass `--expect-login LOGIN` to compare both Git author and committer at HEAD and for the next commit. GitHub noreply addresses provide a metadata check. Other addresses leave the login unverified. In this mode the gate additionally needs `--check-account`, which contacts GitHub via `gh api user`. Use it only with permission. Recheck immediately before a remote action. Shared projects can omit personal policy.
 - Use `--verify-cli-version` to require a version observation for unconventional commands. Documented direct invocations of a bundled script with `--version` activate this check automatically.
 
+## Reproducible archives
+
+Build the same commit on Linux, macOS and Windows. Use LF for tracked text and the default `ZIP_STORED` builder. Preserve sorted names, fixed timestamps, Unix modes and exact file bytes. The workflow template checks a new candidate when dispatched with a version. Include `Compare ZIP SHA-256` and each build in the required jobs. A missing or different digest blocks publication. Verify that the agreed digest equals the candidate manifest, `SHA256SUMS` and the downloaded release ZIP. A content match with an older deflated ZIP does not establish byte identity.
+
 ## CI queues
 
 For a release with GitHub Actions, agree on the required job names before checking results. Use the exact expanded names from the intended workflow matrix. With permission to contact GitHub, add the following arguments to the complete `audit --gate` command, including the candidate, trusted evidence and digest.

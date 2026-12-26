@@ -198,6 +198,28 @@ class PublishTests(unittest.TestCase):
         self.assertIn("First version.", (self.out / "release-notes.md").read_text())
         self.assertEqual(set(a["files"]), {"SKILL.md", "LICENSE", "NOTICE"})
 
+    def test_stored_members_have_fixed_metadata(self):
+        self.prepare()
+        with zipfile.ZipFile(self.out / "demo.zip") as archive:
+            self.assertEqual(archive.namelist(), ["demo/LICENSE", "demo/SKILL.md"])
+            for member in archive.infolist():
+                self.assertEqual(member.compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(member.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(member.create_system, 3)
+                self.assertEqual(member.external_attr >> 16, 0o100644)
+                self.assertEqual(member.compress_size, member.file_size)
+
+    def test_previous_deflated_release_still_matches(self):
+        self.prepare()
+        path = self.home / "previous.zip"
+        with zipfile.ZipFile(self.out / "demo.zip") as archive, zipfile.ZipFile(
+            path, "w", compression=zipfile.ZIP_DEFLATED
+        ) as previous:
+            for name in archive.namelist():
+                previous.writestr(name, archive.read(name))
+        report = self.invoke("audit", self.repo, "--published-zip", path)
+        self.assertEqual(report["comparisons"]["published_vs_package"]["status"], "match")
+
     def test_asset_name_is_independent_of_folder(self):
         (self.repo / "README.md").write_text(
             "[Download](https://github.com/org/demo-skill/releases/latest/download/demo-skill.zip)\n"
@@ -739,9 +761,9 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
         for name in ("README.md", "README.ru.md"):
             self.assertIn(b"https://github.com/asv3nd3r/skill-publisher/releases/latest/download/skill-publisher.zip",
                           (ROOT / name).read_bytes())
-        report = self.invoke("prepare", ROOT, "--version", "0.7.2", "--out", self.out, "--require-bilingual")
+        report = self.invoke("prepare", ROOT, "--version", "0.8.0", "--out", self.out, "--require-bilingual")
         self.assertEqual(report["asset"], "skill-publisher.zip")
-        self.assertEqual(report["latest_changelog"], "0.7.2")
+        self.assertEqual(report["latest_changelog"], "0.8.0")
         self.assertEqual(len(report["files"]), 18)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])

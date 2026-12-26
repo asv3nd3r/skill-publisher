@@ -4,6 +4,11 @@ permissions:
   contents: read
 jobs:
   check:
+    outputs:
+      linux: ${{ steps.zip.outputs.linux }}
+      macos: ${{ steps.zip.outputs.macos }}
+      windows: ${{ steps.zip.outputs.windows }}
+      linux39: ${{ steps.zip.outputs.linux39 }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,11 +33,52 @@ jobs:
         shell: bash
         run: |
           args=()
-          if git show-ref --verify --quiet refs/tags/v0.7.2; then
-            args+=(--rebuild --tag v0.7.2)
+          if git show-ref --verify --quiet refs/tags/v0.8.0; then
+            args+=(--rebuild --tag v0.8.0)
           fi
-          python -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.7.2 --out "../publisher candidate" "${args[@]}"
+          python -I .agents/skills/skill-publisher/scripts/publish.py prepare . --strict --require-bilingual --version 0.8.0 --out "../publisher candidate" "${args[@]}"
       - name: Verify the ZIP and manifest
-        run: python -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --expect-version 0.7.2 --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
+        run: python -I .agents/skills/skill-publisher/scripts/publish.py audit . --strict --require-bilingual --expect-version 0.8.0 --zip "../publisher candidate/skill-publisher.zip" --manifest "../publisher candidate/MANIFEST.json"
       - name: Run the exact packaged publisher in isolation
-        run: python -IB tests/smoke_package.py "../publisher candidate" 0.7.2
+        run: python -IB tests/smoke_package.py "../publisher candidate" 0.8.0
+      - name: Record the install ZIP digest
+        id: zip
+        shell: bash
+        env:
+          SLOT: ${{ matrix.python == '3.9' && 'linux39' || runner.os }}
+        run: |
+          python -IB - <<'PYTHON'
+          import hashlib, os, zipfile
+          from pathlib import Path
+          archive = Path("../publisher candidate/skill-publisher.zip")
+          with zipfile.ZipFile(archive) as z:
+              if not z.infolist() or any(m.compress_type != zipfile.ZIP_STORED for m in z.infolist()):
+                  raise SystemExit("Expected a nonempty ZIP_STORED package")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          print("ZIP SHA-256", digest)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print(os.environ["SLOT"].lower() + "=" + digest, file=out)
+          PYTHON
+
+  compare:
+    name: Compare ZIP SHA-256
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require the same SHA-256 from every build
+        env:
+          LINUX_SHA: ${{ needs.check.outputs.linux }}
+          MACOS_SHA: ${{ needs.check.outputs.macos }}
+          WINDOWS_SHA: ${{ needs.check.outputs.windows }}
+          LINUX39_SHA: ${{ needs.check.outputs.linux39 }}
+        run: |
+          python3 -I - <<'PYTHON'
+          import os, re
+          hashes = {key: os.environ[key] for key in ("LINUX_SHA", "MACOS_SHA", "WINDOWS_SHA", "LINUX39_SHA")}
+          if not all(re.fullmatch("[0-9a-f]{64}", value) for value in hashes.values()):
+              raise SystemExit("Missing or invalid ZIP digest")
+          if len(set(hashes.values())) != 1:
+              raise SystemExit(f"ZIP digest mismatch: {hashes}")
+          print("ZIP parity PASS", hashes["LINUX_SHA"])
+          PYTHON

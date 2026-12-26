@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 · 2026-12-26
+
+- Build install ZIPs with `ZIP_STORED` to keep archive bytes independent of the compression library. Existing deflated ZIPs remain readable.
+- Require the same SHA-256 from every OS and both Linux Python versions in CI. The example workflow compares three builds for a versioned manual run.
+- Document the release checksum check and test member metadata and compatibility with earlier releases.
+
 ## 0.7.2 · 2026-12-26
 
 - Check how JavaScript preview and snippet calls reach diagnostic output. A validator and an unrelated log in the same file no longer trigger a warning.
