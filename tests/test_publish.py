@@ -638,7 +638,10 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
     def bilingual_profile(self, english="", russian=""):
         args = self.profile()
         for name, extra in (("README.md", english), ("README.ru.md", russian)):
-            data = (ROOT / name).read_bytes().replace(b"asv3nd3r/skill-publisher", b"demo/demo")
+            # The fixture supplies its own ZIP link (or deliberately omits it).
+            lines = (ROOT / name).read_bytes().splitlines(keepends=True)
+            data = b"".join(line for line in lines if b"/releases/latest/download/" not in line)
+            data = data.replace(b"asv3nd3r/skill-publisher", b"demo/demo")
             (self.repo / name).write_bytes(data + ("\n" + extra + "\n").encode("utf-8"))
         return args
 
@@ -711,7 +714,11 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
             self.assertNotIn(key.decode(), str(report))
 
     def test_real_zip_outside_checkout(self):
-        report = self.invoke("prepare", ROOT, "--version", "0.7.2", "--out", self.out)
+        for name in ("README.md", "README.ru.md"):
+            self.assertIn(b"https://github.com/asv3nd3r/skill-publisher/releases/latest/download/skill-publisher.zip",
+                          (ROOT / name).read_bytes())
+        report = self.invoke("prepare", ROOT, "--version", "0.7.2", "--out", self.out, "--require-bilingual")
+        self.assertEqual(report["asset"], "skill-publisher.zip")
         self.assertEqual(report["latest_changelog"], "0.7.2")
         self.assertEqual(len(report["files"]), 18)
         archive = self.out / "skill-publisher.zip"
