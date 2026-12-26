@@ -587,10 +587,47 @@ if (client === 'antigravity') fs.writeFileSync(entry, 'changed')
         self.assertEqual(set(result["files"]), {"SKILL.md", "LICENSE"})
         self.assertFalse((cli.parent / "__pycache__").exists())
 
+    def test_bilingual_policy_is_separate_from_package_integrity(self):
+        args = self.profile()
+        older = self.invoke("audit", self.repo, "--strict")
+        self.assertFalse(older["readme_pair"]["required"])
+        self.assertEqual(older["policy_issues"], [])
+        self.assertIn("--require-bilingual", str(older["recommendations"]))
+        for flags in ((), ("--strict",), ("--gate",)):
+            report = self.invoke("audit", self.repo, "--require-bilingual", *flags, code=1)
+            self.assertEqual(report["package_status"], "PASS")
+            self.assertIn("README.ru.md", str(report["blockers"]))
+            self.assertEqual(report["gate"]["checks"]["policy"]["status"], "FAIL")
+        self.invoke(*args, "--require-bilingual", code=1)
+        self.assertFalse(self.out.exists())
+
+    def test_bilingual_candidate_keeps_both_readmes_outside_install(self):
+        args = self.profile()
+        for name in ("README.md", "README.ru.md"):
+            data = (ROOT / name).read_bytes().replace(b"asv3nd3r/skill-publisher", b"demo/demo")
+            (self.repo / name).write_bytes(data)
+        candidate = self.invoke(*args, "--require-bilingual")
+        self.assertEqual(candidate["readme_pair"]["status"], "PASS")
+        self.assertEqual(set(candidate["files"]), {"SKILL.md", "LICENSE"})
+        ru = self.repo / "README.ru.md"
+        ru.write_bytes(ru.read_bytes().replace(b"](README.md)", b"](missing.md)"))
+        report = self.invoke("audit", self.repo, "--require-bilingual", "--zip", self.out / "demo.zip", code=1)
+        self.assertEqual(report["verified_zip"]["matched_files"], 2)
+        self.assertIn("switch", str(report["blockers"]))
+
+    def test_russian_readme_document_safety(self):
+        ru = self.repo / "README.ru.md"
+        key = b"ghp_" + b"x"*36
+        for data in (key, b"\xff", b"x" * (2**20 + 1)):
+            ru.write_bytes(data)
+            report = self.invoke("audit", self.repo, code=1)
+            self.assertIn("README.ru.md", str(report["package_errors"]))
+            self.assertNotIn(key.decode(), str(report))
+
     def test_real_zip_outside_checkout(self):
-        report = self.invoke("prepare", ROOT, "--version", "0.6.0", "--out", self.out)
-        self.assertEqual(report["latest_changelog"], "0.6.0")
-        self.assertEqual(len(report["files"]), 16)
+        report = self.invoke("prepare", ROOT, "--version", "0.7.0", "--out", self.out)
+        self.assertEqual(report["latest_changelog"], "0.7.0")
+        self.assertEqual(len(report["files"]), 18)
         archive = self.out / "skill-publisher.zip"
         self.assertEqual(self.invoke("audit", ROOT, "--zip", archive)["verified_zip"], report["verified_zip"])
         for parent in (".agents/skills", ".claude/skills"):

@@ -4,11 +4,11 @@ Use this local policy for one completed skill. The portable format checks and th
 
 ## Run from a clean commit
 
-Choose the supported clients before testing. The default covers Codex, Claude Code and Antigravity, with both the directory and ZIP installation channels. Repeat `--client codex`, `--client claude-code` or `--client antigravity` to narrow the scope. Use `--zip-only` only for ZIP distribution. Repeat these flags in both commands. An excluded client is outside the decision.
+Choose the supported clients before testing. The default covers Codex, Claude Code and Antigravity, with both the directory and ZIP installation channels. Repeat `--client codex`, `--client claude-code` or `--client antigravity` to narrow the scope. Use `--zip-only` only for ZIP distribution. Repeat these flags in both commands. An excluded client is outside the decision. For new skills and projects using the [bilingual README standard](standard.md#review-both-languages), keep `--require-bilingual` on both commands. For older single-language projects omit it until adoption.
 
 ```sh
-python3 -I scripts/publish.py prepare "REPO" --strict --repo owner/sample --version 1.2.0 --out "CANDIDATE"
-python3 -I scripts/publish.py audit "REPO" --gate --repo owner/sample --expect-version 1.2.0 --zip "CANDIDATE/sample.zip" --manifest "CANDIDATE/MANIFEST.json"
+python3 -I scripts/publish.py prepare "REPO" --strict --require-bilingual --repo owner/sample --version 1.2.0 --out "CANDIDATE"
+python3 -I scripts/publish.py audit "REPO" --gate --require-bilingual --repo owner/sample --expect-version 1.2.0 --zip "CANDIDATE/sample.zip" --manifest "CANDIDATE/MANIFEST.json"
 ```
 
 Substitute the actual archive name. The second command should return `UNKNOWN` (exit 3) until independently reviewed observations are available. A failed check takes precedence. A successful preparation only establishes that the selected package checks passed. Keep the candidate, private reports and evidence outside the repository.
@@ -44,7 +44,7 @@ Start from a copy of the template. Preserve `schema`, `repository`, `version`, `
 |---|---|
 | `tests` | Run the suite against the actual candidate. For instructions, evaluate real answers against scenarios. Include success and error cases. |
 | `ci` | Required for scripts or a configured workflow. Confirm required jobs ran for this commit. Supply the actual run ID in `run_id`. |
-| `review` | Check the diff, public files, license, privacy, intended actions, external access, instructions and distribution claims. |
+| `review` | Check the diff, public files, license, privacy, intended actions, external access, instructions and distribution claims. For bilingual projects verify the paired examples and translations. |
 | `cli_version` | If required, run the installed CLI. Record only the candidate version without a leading v in both result fields. |
 | `CLIENT.placement` | Verify every selected channel in clean projects, including paths, file hashes and notices. Include the installer and version in `installer_version`. |
 | `CLIENT.discovery` | Confirm the client lists the installed skill as enabled. |
@@ -60,7 +60,7 @@ For `tests` and `ci` provide integer counts for required checks only. A pass req
 Obtain the file digest through an independently trusted channel, for example a protected job output after checking provenance. The digest verifies the bytes selected by that reviewer. Anyone able to choose both the file and digest can supply false claims. Do not let the candidate choose the gate options, its own reviewers or the trusted digest.
 
 ```sh
-python3 -I scripts/publish.py audit "REPO" --gate --repo owner/sample --expect-version 1.2.0 --zip "CANDIDATE/sample.zip" --manifest "CANDIDATE/MANIFEST.json" --evidence "REVIEW/results.json" --evidence-sha256 "TRUSTED_SHA256" --json
+python3 -I scripts/publish.py audit "REPO" --gate --require-bilingual --repo owner/sample --expect-version 1.2.0 --zip "CANDIDATE/sample.zip" --manifest "CANDIDATE/MANIFEST.json" --evidence "REVIEW/results.json" --evidence-sha256 "TRUSTED_SHA256" --json
 ```
 
 Read `gate.checks` for each result. `PASS` (0) covers only this source, archive and scope. `FAIL` (1) records a failed check, malformed evidence or contradiction. Invalid arguments and operational errors use 2. `UNKNOWN` (3) indicates missing confirmation. `N/A` is assigned by policy with a reason. Only 0 satisfies the gate. Publication and each directory submission still require separate owner approval.

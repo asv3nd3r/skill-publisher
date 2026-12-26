@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 · Unreleased
+
+- Include English and Russian README templates with language switches, a first request, task examples and follow-up conversations.
+- Check both guides offline. Use `--require-bilingual` for new skills and projects that adopt the standard. Keep structural advice optional for earlier projects.
+- Apply the standard to this repository and the reusable CI workflow.
+
 ## 0.6.0 · 2026-12-17
 
 - Preserve bundled JSON evaluation suites and inspect literal Python resource paths.

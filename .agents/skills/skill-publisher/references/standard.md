@@ -12,7 +12,7 @@ Inspect the inventory against the intended commit. Explain Git-ignored, untracke
 
 ## Check the first screen
 
-Lead with the outcome and most important limitation. Try the exact install instructions and a copyable prompt with a verifiable result. Name requirements and data boundaries. Keep personal paths, explicit invocation and upgrades in a collapsed section. Check badges and links against existing evidence. Add a measured example with input, units, baseline, trade-offs and a reproducible check. Use the README outline as a starting point and omit unavailable links.
+Lead with the outcome and most important limitation. Try the exact install instructions and a copyable prompt with a verifiable result. Name requirements and data boundaries. Keep personal paths, explicit invocation and upgrades in a collapsed section. Check badges and links against existing evidence. Add a measured example with input, units, baseline, trade-offs and a reproducible check. Start from the paired templates and omit unavailable links.
 
 | Client | Project | Personal | Invocation |
 |---|---|---|---|
@@ -21,6 +21,18 @@ Lead with the outcome and most important limitation. Try the exact install instr
 | [Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `~/.gemini/config/skills/` | `/NAME` in CLI |
 
 Verify current paths against client documentation when changing installation advice. Record the installer version. Personal paths can differ across versions and variants.
+
+## Review both languages
+
+For a new project, save the [English template](../assets/readme-template.md) as `README.md` and the [Russian template](../assets/readme-template.ru.md) as `README.ru.md` at the repository root. Keep one installable skill. Preserve existing project names and useful instructions. Replace every template field and remove author notes. Use natural wording in each language.
+
+1. Keep the first line of each template intact. Click both links in the rendered repository. Verify matching installation commands, runtime versions, links, upgrade instructions, limitations and data handling. Check that each example uses supported options.
+2. Keep the three example headings from each template. Under **First request** or **Первый запрос**, give a safe sample and a copyable `text` fence, then describe an observable outcome. Run the request in both languages. Mark illustrative output and variable measurements clearly.
+3. Under **What to ask** or **О чём спросить**, include at least three distinct prompts in two-column tables. Cover an everyday task, a constraint and a check. Group more examples by user goal when useful.
+4. Under **Follow-up questions** or **Как продолжить разговор**, include at least two different conversations in separate blockquotes. Keep the template's role labels and middle dots. Show at least two complete user and agent exchanges per conversation. Let a follow-up use a specific result. Show how to handle a limitation or missing input. Mark fictional exchanges, avoid personal data and never invent a successful test.
+5. Match the scenarios across languages, including units, examples and caveats. Review the actual answers. A passing structure check cannot judge translation quality, prove that follow-ups use context or verify results.
+
+Run `audit`, `prepare` and `audit --gate` with `--require-bilingual` for new projects and later releases using this standard. The helper checks the template format offline, including the relative switches, first task and result text, prompt and conversation counts, unfilled fields, Skills CLI repository names and latest ZIP links. Other Markdown layouts need manual review. A requested failure blocks packaging independently of `--strict`. For earlier single-language repositories, omit the flag until adoption, including in a copied workflow.
 
 ## Verify in isolation
 

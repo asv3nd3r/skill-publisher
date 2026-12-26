@@ -31,12 +31,13 @@ try:
     from preflight import preflight
     from resources import inspect_resources
     from package_checks import inspect_scripts, probe, valid_suite
+    from readme_pair import inspect_pair
     from remote import public_install, public_lines
 finally:
     sys.path.pop(0)
     sys.dont_write_bytecode = _bytecode
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SKILLS_VERSION = "1.11.0"
 
 SKIP = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".tox"}
@@ -105,17 +106,21 @@ def test_sources(files, repo):
 
 def read_docs(files, errors, advice, repo):
     docs = {}
-    for key in ("README.md", "CHANGELOG.md"):
+    for key in ("README.md", "README.ru.md", "CHANGELOG.md"):
         if files.get(key):
             if files[key] > 2**20:
                 errors.append(f"{key} exceeds the 1 MiB document limit.")
                 continue
             data = (repo / key).read_bytes()
             screen(data, key, errors, advice)
-            docs[key] = data.decode("utf-8-sig")
-        else:
+            try:
+                docs[key] = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                errors.append(f"Save {key} as UTF-8 text.")
+        elif key != "README.ru.md":
             advice.append(f"Add a nonempty {key} before publication.")
     readme = docs.get("README.md", "")
+    pair = inspect_pair(readme, docs.get("README.ru.md", ""))
     tests, scenarios = test_sources(files, repo)
     workflows = [f for f, n in files.items() if n is not None and re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", f)]
     checks = {
@@ -162,7 +167,7 @@ def read_docs(files, errors, advice, repo):
         if not workflow_signals[path]["test_command"]:
             advice.append(f"Check which tests run in {path}.")
     return readme, docs.get("CHANGELOG.md", ""), dict(
-        readme_signals=signals, has_readme=meaningful(readme), readme_placeholders=placeholders,
+        readme_pair=pair, readme_signals=signals, has_readme=meaningful(readme), readme_placeholders=placeholders,
         test_files=tests, scenario_files=scenarios, workflows=workflows, workflow_signals=workflow_signals)
 
 
@@ -902,6 +907,19 @@ def release_policy(args, repo, report):
     report["strict"] = args.strict
     report["package_errors"] = list(report["blockers"])
     report["package_status"] = "FAIL" if report["package_errors"] else "PASS"
+    pair = report["readme_pair"]
+    pair["required"] = args.require_bilingual
+    if args.require_bilingual:
+        for issue in pair["issues"]:
+            if issue not in report["strict_issues"]:
+                report["strict_issues"].append(issue)
+            if issue not in report["blockers"]:
+                report["blockers"].append(issue)
+    elif pair["issues"]:
+        if pair["files"]["README.md"]["switch"] or pair["files"]["README.ru.md"]["present"]:
+            report["recommendations"].extend(pair["issues"])
+        else:
+            report["recommendations"].append("For a new skill, use both README templates and --require-bilingual.")
     report["policy_issues"] = list(report["strict_issues"])
     if args.strict:
         report["blockers"].extend(issue for issue in report["strict_issues"] if issue not in report["blockers"])
@@ -969,6 +987,11 @@ def markdown(r):
              ""]
     lines += ["", "## Package checks · " + r["package_status"], *bullets(r["package_errors"]),
               "", "## Publisher policy", *bullets(r["policy_issues"])]
+    pair = r["readme_pair"]
+    mode = "required" if pair["required"] else "advisory"
+    lines += ["", f"## Bilingual README structure · {pair['status']} ({mode})"]
+    for name, counts in pair["files"].items():
+        lines.append(f"- {name} · {counts['prompts']} prompts · {counts['conversations']} conversations")
     resources = r.get("resource_checks", {})
     if resources.get("dependencies") or resources.get("privacy_review"):
         lines += ["", "## Script resources and privacy review"]
@@ -1083,6 +1106,8 @@ def main():
         cmd.add_argument("repository", type=Path)
         cmd.add_argument("--json", action="store_true", help="Print JSON instead of Markdown")
         cmd.add_argument("--strict", action="store_true", help="Enforce static package conventions and requested checks")
+        cmd.add_argument("--require-bilingual", action="store_true",
+                         help="Require English and Russian README templates, switches, prompts and conversations")
         cmd.add_argument("--client", choices=gate.CLIENTS, action="append", help="Release scope, repeat to select clients. Default all")
         cmd.add_argument("--zip-only", action="store_true", help="Limit the release scope to the ZIP channel")
         cmd.add_argument("--verify-cli-version", action="store_true", help="Require installed CLI version evidence")
