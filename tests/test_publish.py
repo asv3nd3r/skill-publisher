@@ -146,6 +146,28 @@ class PublishTests(unittest.TestCase):
                          {"scripts/" + k: v[1] for k, v in cases.items()})
         self.assertNotIn("PRIVATE_MARKER", json.dumps(report))
 
+    def test_js_templates_do_not_hide_or_extend_output_calls(self):
+        folder = self.skill / "scripts"
+        folder.mkdir()
+        cases = {
+            "same-name.js": ("const html = checkedPreview(raw); console.log(meta.html);", None),
+            "cost.js": ("console.log(`$5 preview(x) ${amount}`);", None),
+            "after.js": ("console.error(`${x}`, `y`); const b = `ok`; checkedPreview(h);", None),
+            "url.js": ("console.error(`https://t.me/s/${ch}`);\ncheckedPreview(h);", None),
+            "mixed.js": ("console.log(`a:${x}`); const s=`b`; checkedPreview(h);", None),
+            "near.cjs": ("const a=`1:${x}`;\nconsole.log(checkedPreview(h));\nconst b=`2:${x}`;", 2),
+            "dollar.js": (r"console.log(`$20 \` \${preview(x)}`);", None),
+            "nested.js": ("console.info(`${use({x: `${\n  preview(x)}`})}`);", 2),
+            "interpolated.js": ("const s = `URL ${url} / ${makeSnippet(x)}`; console.log(s);", 1),
+            "callback.js": ("go(() => { const n = 1\ncheckedPreview(h)\nconsole.log(n) })", None),
+            "chain.js": ("const s = utils\n  .renderPreview(x)\nconsole.log(s)", 2),
+        }
+        for name, (source, _) in cases.items():
+            (folder / name).write_text(source)
+        warnings = self.invoke("audit", self.repo)["resource_checks"]["privacy_review"]
+        self.assertEqual({w["file"]: w["line"] for w in warnings},
+                         {"scripts/" + k: v[1] for k, v in cases.items() if v[1] is not None})
+
     def test_instructions_only_and_advisory_gaps(self):
         observed = self.invoke("audit", self.repo)
         self.assertEqual(observed["skill_tree_files"], 1)

@@ -50,11 +50,42 @@ _PREVIEW = re.compile(r"(?:unified_diff|context_diff|\w*(?:preview|snippet))", r
 # Lightweight JavaScript tokens. Skip comments and simple string literals.
 _JS_TOKEN = re.compile(
     r"""//[^\r\n]*|/\*.*?(?:\*/|\Z)|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'"""
-    r"|`(?:\\.|[^`\\$])*`"
-    r"|[\w$]+|=>|===?|!==?|[^\s]", re.S)
+    r"|\s+|[\w$]+|=>|===?|!==?|.", re.S)
+_JS_TEMPLATE = re.compile(r"\\.|\$\{|`|[^`\\$]+|.", re.S)
 _JS_OUTPUT = {"print", "write_text", "console.log", "console.error", "console.warn",
               "console.info", "console.debug", "process.stdout.write", "process.stderr.write",
               "json.dump"}
+
+
+def _js_tokens(text):
+    """Keep expressions inside template literals separate from their text."""
+    pos, line, braces = 0, 1, 0
+    template = False
+    expressions = []
+    while pos < len(text):
+        match = (_JS_TEMPLATE if template else _JS_TOKEN).match(text, pos)
+        token = match.group()
+        pos = match.end()
+        start = line
+        line += token.count("\n")
+        if token == "`":
+            # Group interpolations like arguments, including nested templates.
+            yield ("(" if not template else ")"), start
+            template = not template
+        elif template:
+            if token == "${":
+                template = False
+                expressions.append(braces)
+                yield token, start
+        elif token == "}" and expressions and expressions[-1] == braces:
+            expressions.pop()
+            template = True
+        elif not token.isspace() and not token.startswith(("//", "/*")):
+            if token == "{":
+                braces += 1
+            elif token == "}":
+                braces = max(0, braces - 1)
+            yield token, start
 
 
 def _js_preview_line(text):
@@ -67,16 +98,10 @@ def _js_preview_line(text):
     assigned = None
     previews = {}
     previous = path = ""
-    line = previous_line = 1
-    end = 0
-    for match in _JS_TOKEN.finditer(text):
-        line += text.count("\n", end, match.start())
-        end = match.end()
-        token = match.group()
-        if token.startswith(("//", "/*")):
-            line += token.count("\n")
-            continue
-        if line > previous_line and not depth and token != "(" and previous not in ("=", ".", "await"):
+    previous_line = assignment_depth = 0
+    for token, line in _js_tokens(text):
+        if (assigned and line > previous_line and depth <= assignment_depth
+                and token not in ("(", ".") and previous not in ("=", ".", "await")):
             assigned = None
         if token == "(":
             depth += 1
@@ -92,10 +117,11 @@ def _js_preview_line(text):
                 output_depth = None
             depth = max(0, depth - 1)
         elif token == "=":
-            assigned = previous if previous.isidentifier() or previous.startswith("$") else None
-        elif token in (";", "return", "function", "let", "var", "const"):
+            assignment_depth = depth
+            assigned = path if path.replace("$", "_").isidentifier() else None
+        elif token in (";", "return", "function", "let", "var", "const", "=>", "}"):
             assigned = None
-        elif output_depth is not None and token in previews:
+        elif output_depth is not None and previous != "." and token in previews:
             return previews[token]
         # Only a short dotted name is needed to identify an output function.
         if token == "." or previous == ".":
@@ -103,12 +129,11 @@ def _js_preview_line(text):
         else:
             path = token
         previous, previous_line = token, line
-        line += token.count("\n")
     return None
 
 
 def _preview_line(name, text):
-    if not name.endswith(".py"):
+    if name.endswith((".js", ".cjs", ".mjs")):
         return _js_preview_line(text)
     if re.search(r"\b(?:print|console\.log|write_text|json\.dump)\s*\(", text):
         for i, line in enumerate(text.splitlines(), 1):
